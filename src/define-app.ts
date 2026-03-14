@@ -48,12 +48,21 @@ export function defineApp(definition: AppDefinition): NanoApp {
 					_meta: { ui: { resourceUri } },
 				},
 				async (args: Record<string, unknown>) => {
-					const result = await handler(args);
-					const content =
-						typeof result === "string"
-							? [{ type: "text" as const, text: result }]
-							: result;
-					return { content };
+					try {
+						const result = await handler(args);
+						const content =
+							typeof result === "string"
+								? [{ type: "text" as const, text: result }]
+								: result;
+						return { content };
+					} catch (err) {
+						const message = err instanceof Error ? err.message : String(err);
+						console.error(`  tool "${name}" error:`, err);
+						return {
+							content: [{ type: "text" as const, text: message }],
+							isError: true,
+						};
+					}
 				},
 			);
 
@@ -64,19 +73,33 @@ export function defineApp(definition: AppDefinition): NanoApp {
 				resourceUri,
 				{ mimeType: RESOURCE_MIME_TYPE },
 				async () => {
-					cachedHtml ??= await readFile(
-						join(import.meta.dir, "..", "dist", name, "app.html"),
-						"utf-8",
-					);
-					return {
-						contents: [
-							{
-								uri: resourceUri,
-								mimeType: RESOURCE_MIME_TYPE,
-								text: cachedHtml,
-							},
-						],
-					};
+					try {
+						cachedHtml ??= await readFile(
+							join(import.meta.dir, "..", "dist", name, "app.html"),
+							"utf-8",
+						);
+						return {
+							contents: [
+								{
+									uri: resourceUri,
+									mimeType: RESOURCE_MIME_TYPE,
+									text: cachedHtml,
+								},
+							],
+						};
+					} catch (err) {
+						const message = err instanceof Error ? err.message : String(err);
+						console.error(`  resource "${resourceUri}" error:`, err);
+						return {
+							contents: [
+								{
+									uri: resourceUri,
+									mimeType: "text/plain",
+									text: `Error loading UI: ${message}`,
+								},
+							],
+						};
+					}
 				},
 			);
 		},

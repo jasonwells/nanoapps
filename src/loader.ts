@@ -5,16 +5,17 @@ import type { RegisterFn } from "./define-app.ts";
 const APPS_DIR = join(import.meta.dir, "apps");
 
 /** Discovers all apps at startup and returns their register functions. */
-export async function collectApps(): Promise<RegisterFn[]> {
-	const entries = await readdir(APPS_DIR, { withFileTypes: true });
+export async function collectApps(appsDir = APPS_DIR): Promise<RegisterFn[]> {
+	const entries = await readdir(appsDir, { withFileTypes: true });
 	const appDirs = entries.filter((e) => e.isDirectory());
 	const fns: RegisterFn[] = [];
 
 	for (const dir of appDirs) {
 		let mod: Record<string, unknown>;
 		try {
-			mod = await import(join(APPS_DIR, dir.name, "tool.ts"));
-		} catch {
+			mod = await import(join(appsDir, dir.name, "tool.ts"));
+		} catch (err) {
+			console.error(`  failed to load app: ${dir.name}`, err);
 			continue;
 		}
 

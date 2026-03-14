@@ -27,7 +27,11 @@ export function createMcpHandler(options: McpHandlerOptions) {
 			version: options.version,
 		});
 		for (const register of options.registrations) {
-			register(server);
+			try {
+				register(server);
+			} catch (err) {
+				console.error("  failed to register app:", err);
+			}
 		}
 		return server;
 	}

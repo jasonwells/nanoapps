@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, mock, test } from "bun:test";
 
 type ToolHandler = (
 	args: Record<string, unknown>,
-) => Promise<{ content: unknown[] }>;
+) => Promise<{ content: unknown[]; isError?: boolean }>;
+
+type ResourceHandler = () => Promise<{
+	contents: { uri: string; mimeType: string; text: string }[];
+}>;
 
 let capturedToolName: string | undefined;
 let capturedToolOptions: Record<string, unknown> | undefined;
 let capturedToolHandler: ToolHandler | undefined;
 let capturedResourceUri: string | undefined;
+let capturedResourceHandler: ResourceHandler | undefined;
 
 mock.module("@modelcontextprotocol/ext-apps/server", () => ({
 	registerAppTool: (
@@ -20,8 +25,15 @@ mock.module("@modelcontextprotocol/ext-apps/server", () => ({
 		capturedToolOptions = options;
 		capturedToolHandler = handler;
 	},
-	registerAppResource: (_server: unknown, uri: string) => {
+	registerAppResource: (
+		_server: unknown,
+		uri: string,
+		_name: string,
+		_options: unknown,
+		handler: ResourceHandler,
+	) => {
 		capturedResourceUri = uri;
+		capturedResourceHandler = handler;
 	},
 	RESOURCE_MIME_TYPE: "text/html;profile=mcp-app",
 }));
@@ -33,6 +45,7 @@ beforeEach(() => {
 	capturedToolOptions = undefined;
 	capturedToolHandler = undefined;
 	capturedResourceUri = undefined;
+	capturedResourceHandler = undefined;
 });
 
 const base = {
@@ -110,5 +123,40 @@ describe("defineApp", () => {
 		}).register({} as never);
 		await capturedToolHandler?.({ foo: "bar" });
 		expect(received).toEqual({ foo: "bar" });
+	});
+
+	test("returns isError when handler throws an Error", async () => {
+		defineApp({
+			...base,
+			handler: async () => {
+				throw new Error("boom");
+			},
+		}).register({} as never);
+		const result = await capturedToolHandler?.({});
+		expect(result).toEqual({
+			content: [{ type: "text", text: "boom" }],
+			isError: true,
+		});
+	});
+
+	test("returns isError when handler throws a non-Error", async () => {
+		defineApp({
+			...base,
+			handler: async () => {
+				throw "string error";
+			},
+		}).register({} as never);
+		const result = await capturedToolHandler?.({});
+		expect(result).toEqual({
+			content: [{ type: "text", text: "string error" }],
+			isError: true,
+		});
+	});
+
+	test("resource handler returns error when HTML file is missing", async () => {
+		defineApp(base).register({} as never);
+		const result = await capturedResourceHandler?.();
+		expect(result?.contents[0].mimeType).toBe("text/plain");
+		expect(result?.contents[0].text).toMatch(/Error loading UI:/);
 	});
 });

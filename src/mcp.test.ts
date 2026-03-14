@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { Hono } from "hono";
+import type { RegisterFn } from "./define-app.ts";
 import { defineApp } from "./define-app.ts";
 import { createMcpHandler } from "./mcp.ts";
 
@@ -195,5 +196,110 @@ describe("createMcpHandler — stateful", () => {
 			result: { tools: { name: string }[] };
 		};
 		expect(data.result.tools.map((t) => t.name)).toContain("echo");
+	});
+});
+
+describe("createMcpHandler — error handling", () => {
+	const throwingRegister: RegisterFn = () => {
+		throw new Error("register boom");
+	};
+
+	const throwingApp = defineApp({
+		name: "throws",
+		title: "Throws",
+		description: "Always throws",
+		handler: async () => {
+			throw new Error("handler boom");
+		},
+	});
+
+	test("throwing register does not prevent other apps from loading", async () => {
+		const app = new Hono();
+		app.all(
+			"/mcp",
+			createMcpHandler({
+				name: "test",
+				version: "0.0.1",
+				registrations: [throwingRegister, echoApp.register],
+			}),
+		);
+
+		const res = await mcpRequest(app, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/list",
+		});
+		expect(res.status).toBe(200);
+		const data = (await res.json()) as {
+			result: { tools: { name: string }[] };
+		};
+		expect(data.result.tools.map((t) => t.name)).toContain("echo");
+	});
+
+	test("throwing tool handler returns MCP error response", async () => {
+		const app = new Hono();
+		app.all(
+			"/mcp",
+			createMcpHandler({
+				name: "test",
+				version: "0.0.1",
+				registrations: [throwingApp.register],
+			}),
+		);
+
+		const res = await mcpRequest(app, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name: "throws", arguments: {} },
+		});
+		expect(res.status).toBe(200);
+		const data = (await res.json()) as {
+			result: {
+				content: { type: string; text: string }[];
+				isError: boolean;
+			};
+		};
+		expect(data.result.isError).toBe(true);
+		expect(data.result.content[0].text).toBe("handler boom");
+	});
+});
+
+describe("createMcpHandler — session TTL", () => {
+	test("session expires after TTL elapses", async () => {
+		const app = new Hono();
+		app.all(
+			"/mcp",
+			createMcpHandler({
+				name: "test",
+				version: "0.0.1",
+				registrations: [echoApp.register],
+				sessionTtlMs: 10,
+			}),
+		);
+
+		const initRes = await mcpRequest(app, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "initialize",
+			params: {
+				protocolVersion: "2025-03-26",
+				capabilities: {},
+				clientInfo: { name: "test", version: "1.0.0" },
+			},
+		});
+		const sessionId = initRes.headers.get("mcp-session-id") ?? "";
+		expect(sessionId).not.toBe("");
+
+		await Bun.sleep(50);
+
+		const res = await app.request("/mcp", {
+			method: "GET",
+			headers: {
+				...MCP_HEADERS,
+				"mcp-session-id": sessionId,
+			},
+		});
+		expect(res.status).toBe(404);
 	});
 });
