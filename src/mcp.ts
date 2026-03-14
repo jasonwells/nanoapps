@@ -36,8 +36,8 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		const session = sessions.get(sessionId);
 		if (session) {
 			clearTimeout(session.timer);
-			session.transport.close();
 			sessions.delete(sessionId);
+			session.transport.close();
 		}
 	}
 
@@ -57,6 +57,18 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		if (existing) {
 			touch(sessionId as string);
 			return existing.transport.handleRequest(c.req.raw);
+		}
+
+		// GET/DELETE with an unknown session → 404
+		if (c.req.method !== "POST") {
+			return c.json(
+				{
+					jsonrpc: "2.0",
+					error: { code: -32000, message: "Session not found" },
+					id: null,
+				},
+				404,
+			);
 		}
 
 		// Parse body to determine stateful vs stateless
