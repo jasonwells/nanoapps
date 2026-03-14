@@ -56,7 +56,7 @@ See [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl.
 
 ## Gotchas
 
-- **inputSchema must be Zod**: `defineApp({ inputSchema })` must be a Zod raw shape (e.g. `{ action: z.enum(["a","b"]) }`), not a JSON Schema object — the MCP SDK calls `.safeParseAsync()` on it. Omitting `inputSchema` (default `{}`) is fine for tools with no params. Import `z` from `"zod"`.
+- **inputSchema must be Zod**: `defineApp({ inputSchema })` is typed as `ZodRawShape` — pass a Zod raw shape (e.g. `{ action: z.enum(["a","b"]) }`), not a JSON Schema object. The MCP SDK calls `.safeParseAsync()` on it. Omitting `inputSchema` (default `{}`) is fine for tools with no params. Import `z` from `"zod"`.
 - **idleTimeout: 0**: Set in server.ts to prevent Bun from killing long-lived MCP SSE streams
 - **Session TTL**: Stateful sessions expire after 30 minutes of inactivity (configurable via `sessionTtlMs` in `createMcpHandler`)
 - **MCP transport**: Use `WebStandardStreamableHTTPServerTransport` (not `StreamableHTTPServerTransport`) — the latter needs Node.js req/res which Bun/Hono don't provide

@@ -6,16 +6,20 @@ import {
 	registerAppTool,
 } from "@modelcontextprotocol/ext-apps/server";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { z } from "zod";
 
 type ToolContent = { type: string; text?: string; [key: string]: unknown };
+
+/** A Zod raw shape — an object whose values are Zod types (e.g. `{ name: z.string() }`). */
+type ZodRawShape = Record<string, z.ZodType>;
 
 interface AppDefinition {
 	/** Unique tool name, also used as the directory name under src/apps/ */
 	name: string;
 	title: string;
 	description: string;
-	/** JSON Schema for tool input. Defaults to {} (no params). */
-	inputSchema?: Record<string, unknown>;
+	/** Zod raw shape for tool input (e.g. `{ name: z.string() }`). Defaults to {} (no params). */
+	inputSchema?: ZodRawShape;
 	/** Return a string (shorthand for text content) or a full content array. */
 	handler: (args: Record<string, unknown>) => Promise<string | ToolContent[]>;
 }
