@@ -19,6 +19,8 @@ bun install              # Install dependencies
 bun run build:apps       # Build all app UIs into single HTML files
 bun run dev              # Dev server with watch mode (http://localhost:3000)
 bun run start            # Production server
+bun run check            # Lint (Biome)
+bun run fix              # Lint + autofix (Biome)
 ```
 
 ## Code Conventions
@@ -48,3 +50,11 @@ See [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl (s
 - HTML files are cached in memory after first read — restart the server after rebuilding in production
 - Keep apps small and focused — each app should do one thing well
 - Don't add shared utilities unless three or more apps need the same thing
+
+## Gotchas
+
+- **idleTimeout: 0**: Set in server.ts to prevent Bun from killing long-lived MCP SSE streams
+- **Session TTL**: Stateful sessions expire after 30 minutes of inactivity (configurable via `sessionTtlMs` in `createMcpHandler`)
+- **MCP transport**: Use `WebStandardStreamableHTTPServerTransport` (not `StreamableHTTPServerTransport`) — the latter needs Node.js req/res which Bun/Hono don't provide
+- **Accept header**: MCP requests require `Accept: application/json, text/event-stream` or the transport rejects them
+- **Body stream consumption**: In `mcp.ts`, body is parsed once and passed via `parsedBody` option to avoid double-reading the request stream
