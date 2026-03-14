@@ -53,6 +53,19 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		}
 	}
 
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON-RPC body is untyped
+	function describeRequest(body: any): string {
+		const method: string = body?.method ?? "unknown";
+		const params = body?.params;
+		if (method === "tools/call" && params?.name) {
+			return `${method} ${params.name}`;
+		}
+		if (method === "resources/read" && params?.uri) {
+			return `${method} ${params.uri}`;
+		}
+		return method;
+	}
+
 	return async (c: Context) => {
 		const sessionId = c.req.header("mcp-session-id");
 
@@ -60,11 +73,19 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		const existing = sessionId ? sessions.get(sessionId) : undefined;
 		if (existing) {
 			touch(sessionId as string);
-			return existing.transport.handleRequest(c.req.raw);
+			const body = c.req.method === "POST" ? await c.req.json() : undefined;
+			if (body?.method) {
+				const short = sessionId!.slice(0, 8);
+				console.log(`  mcp ← ${describeRequest(body)} [session:${short}]`);
+			}
+			return existing.transport.handleRequest(c.req.raw, {
+				parsedBody: body,
+			});
 		}
 
 		// GET/DELETE with an unknown session → 404
 		if (c.req.method !== "POST") {
+			console.log(`  mcp ← ${c.req.method} [session not found]`);
 			return c.json(
 				{
 					jsonrpc: "2.0",
@@ -79,6 +100,9 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		const body = await c.req.json();
 		const isInitialize = body?.method === "initialize";
 		const stateful = isInitialize || !!sessionId;
+		console.log(
+			`  mcp ← ${describeRequest(body)} [${stateful ? "stateful" : "stateless"}]`,
+		);
 
 		const transport = new WebStandardStreamableHTTPServerTransport({
 			sessionIdGenerator: stateful ? () => crypto.randomUUID() : undefined,
