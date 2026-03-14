@@ -83,6 +83,72 @@ describe("createMcpHandler — stateless", () => {
 	});
 });
 
+describe("createMcpHandler — stale sessions", () => {
+	const app = createTestApp();
+
+	test("GET with unknown session ID returns 404", async () => {
+		const res = await app.request("/mcp", {
+			method: "GET",
+			headers: {
+				...MCP_HEADERS,
+				"mcp-session-id": "nonexistent-session-id",
+			},
+		});
+		expect(res.status).toBe(404);
+		const data = (await res.json()) as { error: { code: number } };
+		expect(data.error.code).toBe(-32000);
+	});
+
+	test("DELETE with unknown session ID returns 404", async () => {
+		const res = await app.request("/mcp", {
+			method: "DELETE",
+			headers: {
+				...MCP_HEADERS,
+				"mcp-session-id": "nonexistent-session-id",
+			},
+		});
+		expect(res.status).toBe(404);
+		const data = (await res.json()) as { error: { code: number } };
+		expect(data.error.code).toBe(-32000);
+	});
+
+	test("disconnect does not cause stack overflow", async () => {
+		// Initialize a session
+		const initRes = await mcpRequest(app, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "initialize",
+			params: {
+				protocolVersion: "2025-03-26",
+				capabilities: {},
+				clientInfo: { name: "test", version: "1.0.0" },
+			},
+		});
+		const sessionId = initRes.headers.get("mcp-session-id") ?? "";
+		expect(sessionId).not.toBe("");
+
+		// DELETE the session (inspector disconnect) — should not throw
+		const res = await app.request("/mcp", {
+			method: "DELETE",
+			headers: {
+				...MCP_HEADERS,
+				"mcp-session-id": sessionId,
+			},
+		});
+		expect(res.status).toBe(200);
+
+		// Session should be gone — subsequent request gets 404
+		const afterRes = await app.request("/mcp", {
+			method: "GET",
+			headers: {
+				...MCP_HEADERS,
+				"mcp-session-id": sessionId,
+			},
+		});
+		expect(afterRes.status).toBe(404);
+	});
+});
+
 describe("createMcpHandler — stateful", () => {
 	const app = createTestApp();
 
