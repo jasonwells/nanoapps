@@ -47,8 +47,10 @@ Create a `ui/` folder with `index.html`, `app.ts`, and `styles.css`. Then run `b
 | `bun run dev` | Dev server with watch mode |
 | `bun run build:apps` | Build all app UIs into single HTML files |
 | `bun run start` | Production server |
+| `bun test` | Run tests |
 | `bun run check` | Lint with Biome |
 | `bun run fix` | Lint + autofix with Biome |
+| `bun run inspector` | Launch MCP protocol inspector |
 | `bun run docker:build` | Build Docker image |
 | `bun run docker:run` | Run Docker container on port 3000 |
 
@@ -61,4 +63,8 @@ docker run -p 3000:3000 nanoapps
 
 ## Testing
 
-See [docs/curl-testing.md](docs/curl-testing.md) for manual testing examples with curl.
+```bash
+bun test
+```
+
+See [docs/testing.md](docs/testing.md) for test structure and writing tests, and [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl.
