@@ -10,8 +10,14 @@ const btn = document.getElementById("ping-btn") as HTMLButtonElement;
 // Track pointer for ripple effect
 btn.addEventListener("pointermove", (e) => {
 	const rect = btn.getBoundingClientRect();
-	btn.style.setProperty("--x", `${((e.clientX - rect.left) / rect.width) * 100}%`);
-	btn.style.setProperty("--y", `${((e.clientY - rect.top) / rect.height) * 100}%`);
+	btn.style.setProperty(
+		"--x",
+		`${((e.clientX - rect.left) / rect.width) * 100}%`,
+	);
+	btn.style.setProperty(
+		"--y",
+		`${((e.clientY - rect.top) / rect.height) * 100}%`,
+	);
 });
 
 function showTime(iso: string) {

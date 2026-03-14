@@ -22,7 +22,10 @@ export function createMcpHandler(options: McpHandlerOptions) {
 	const sessions = new Map<string, Session>();
 
 	function buildServer(): McpServer {
-		const server = new McpServer({ name: options.name, version: options.version });
+		const server = new McpServer({
+			name: options.name,
+			version: options.version,
+		});
 		for (const register of options.registrations) {
 			register(server);
 		}
@@ -75,7 +78,9 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		}
 
 		await server.connect(transport);
-		const response = await transport.handleRequest(c.req.raw, { parsedBody: body });
+		const response = await transport.handleRequest(c.req.raw, {
+			parsedBody: body,
+		});
 
 		const newSessionId = transport.sessionId;
 		if (stateful && newSessionId) {

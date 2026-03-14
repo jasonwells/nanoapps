@@ -19,7 +19,9 @@ export async function collectApps(): Promise<RegisterFn[]> {
 		}
 
 		// defineApp() default export
-		const def = mod.default as { register?: RegisterFn; name?: string } | undefined;
+		const def = mod.default as
+			| { register?: RegisterFn; name?: string }
+			| undefined;
 		if (def?.register) {
 			fns.push(def.register);
 			console.log(`  loaded app: ${def.name ?? dir.name}`);
@@ -28,7 +30,9 @@ export async function collectApps(): Promise<RegisterFn[]> {
 			fns.push(mod.register as RegisterFn);
 			console.log(`  loaded app: ${dir.name}`);
 		} else {
-			console.warn(`  app ${dir.name}/tool.ts has no register or default export`);
+			console.warn(
+				`  app ${dir.name}/tool.ts has no register or default export`,
+			);
 		}
 	}
 

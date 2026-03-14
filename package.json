@@ -10,7 +10,8 @@
     "fix": "biome check --write src/ scripts/",
     "inspector": "bunx @modelcontextprotocol/inspector",
     "docker:build": "docker build -t nanoapps .",
-    "docker:run": "docker run -p 3000:3000 nanoapps"
+    "docker:run": "docker run -p 3000:3000 nanoapps",
+    "test": "bun test"
   },
   "dependencies": {
     "@modelcontextprotocol/ext-apps": "^1.2.2",

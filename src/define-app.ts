@@ -46,7 +46,9 @@ export function defineApp(definition: AppDefinition): NanoApp {
 				async (args: Record<string, unknown>) => {
 					const result = await handler(args);
 					const content =
-						typeof result === "string" ? [{ type: "text" as const, text: result }] : result;
+						typeof result === "string"
+							? [{ type: "text" as const, text: result }]
+							: result;
 					return { content };
 				},
 			);
@@ -63,7 +65,13 @@ export function defineApp(definition: AppDefinition): NanoApp {
 						"utf-8",
 					);
 					return {
-						contents: [{ uri: resourceUri, mimeType: RESOURCE_MIME_TYPE, text: cachedHtml }],
+						contents: [
+							{
+								uri: resourceUri,
+								mimeType: RESOURCE_MIME_TYPE,
+								text: cachedHtml,
+							},
+						],
 					};
 				},
 			);

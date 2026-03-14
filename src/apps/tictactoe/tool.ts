@@ -81,14 +81,18 @@ function emptyBoard(): Board {
 export default defineApp({
 	name: "tictactoe",
 	title: "Tic-Tac-Toe",
-	description: "Play tic-tac-toe against the server. You are X, the server is O.",
+	description:
+		"Play tic-tac-toe against the server. You are X, the server is O.",
 	inputSchema: {
 		action: z.enum(["move", "new_game"]).describe("Action to perform"),
 		board: z
 			.array(z.string())
 			.optional()
 			.describe('Current board state — 9 cells of "X", "O", or ""'),
-		position: z.number().optional().describe("Cell index (0-8) for the player move"),
+		position: z
+			.number()
+			.optional()
+			.describe("Cell index (0-8) for the player move"),
 	},
 	handler: async (args) => {
 		const action = args.action as string;

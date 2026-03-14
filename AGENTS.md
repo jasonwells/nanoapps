@@ -19,6 +19,7 @@ bun install              # Install dependencies
 bun run build:apps       # Build all app UIs into single HTML files
 bun run dev              # Dev server with watch mode (http://localhost:3000)
 bun run start            # Production server
+bun test                 # Run tests (Bun test runner)
 bun run check            # Lint (Biome)
 bun run fix              # Lint + autofix (Biome)
 ```
@@ -41,7 +42,9 @@ bun run fix              # Lint + autofix (Biome)
 
 ## Testing
 
-See [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl (stateless, stateful, health check).
+See [docs/testing.md](docs/testing.md) for test structure, writing tests, and running them.
+
+See [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl.
 
 ## When Making Changes
 

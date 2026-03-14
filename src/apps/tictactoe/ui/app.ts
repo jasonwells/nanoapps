@@ -224,7 +224,9 @@ for (const cell of cells) {
 newGameBtn.addEventListener("click", startNewGame);
 
 /* ===== Handle externally-triggered tool results ===== */
-app.ontoolresult = (result: { content?: { type: string; text?: string }[] }) => {
+app.ontoolresult = (result: {
+	content?: { type: string; text?: string }[];
+}) => {
 	const data = parseResult(result);
 	if (!data?.board) return;
 

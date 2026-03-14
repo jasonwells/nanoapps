@@ -12,7 +12,8 @@
 	--vermillion-glow: rgba(201, 64, 48, 0.15);
 	--green: #4ade80;
 
-	--font-display: "Instrument Serif", "Palatino Linotype", "Book Antiqua", serif;
+	--font-display:
+		"Instrument Serif", "Palatino Linotype", "Book Antiqua", serif;
 	--font-mono: "DM Mono", "SF Mono", "Fira Code", monospace;
 
 	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -44,8 +45,16 @@
 	inset: 0;
 	pointer-events: none;
 	background:
-		radial-gradient(ellipse 280px 240px at 50% 48%, rgba(201, 64, 48, 0.06) 0%, transparent 100%),
-		radial-gradient(ellipse 400px 300px at 46% 54%, rgba(200, 192, 176, 0.025) 0%, transparent 100%);
+		radial-gradient(
+			ellipse 280px 240px at 50% 48%,
+			rgba(201, 64, 48, 0.06) 0%,
+			transparent 100%
+		),
+		radial-gradient(
+			ellipse 400px 300px at 46% 54%,
+			rgba(200, 192, 176, 0.025) 0%,
+			transparent 100%
+		);
 	animation: wash-breathe 12s ease-in-out infinite;
 }
 @keyframes wash-breathe {
@@ -221,7 +230,11 @@ body {
 	position: absolute;
 	inset: 15%;
 	border-radius: 50%;
-	background: radial-gradient(circle, rgba(200, 192, 176, 0.07) 0%, transparent 70%);
+	background: radial-gradient(
+		circle,
+		rgba(200, 192, 176, 0.07) 0%,
+		transparent 70%
+	);
 	pointer-events: none;
 }
 
