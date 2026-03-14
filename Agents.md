@@ -1,0 +1,50 @@
+# Developer Guide
+
+Guidelines for contributing to nanoapps — whether using Claude, another AI assistant, or working manually.
+
+## Architecture
+
+- Each app is fully self-contained in `src/apps/<name>/`
+- The loader (`src/loader.ts`) auto-discovers apps at startup — no manual registration needed
+- UIs are built into single HTML files using Bun's HTML bundler, then served as MCP resources
+- The server exposes a single `/mcp` endpoint supporting both stateful (session) and stateless MCP connections
+- `src/mcp.ts` encapsulates all session/transport management via `createMcpHandler()`
+- `src/define-app.ts` provides `defineApp()` which handles all MCP registration boilerplate
+
+## Commands
+
+```bash
+mise install             # Install Bun 1.3.10 via mise
+bun install              # Install dependencies
+bun run build:apps       # Build all app UIs into single HTML files
+bun run dev              # Dev server with watch mode (http://localhost:3000)
+bun run start            # Production server
+```
+
+## Code Conventions
+
+- Use Bun APIs where available (`Bun.file`, `Bun.build`, `Bun.spawn`, etc.)
+- TypeScript strict mode — no `any` unless unavoidable
+- Each app's `tool.ts` default-exports a `defineApp()` call
+- Shared types (e.g. `RegisterFn`) are exported from `src/define-app.ts`
+- Resource URIs follow the pattern `ui://<app-name>/app.html`
+- Client-side code uses `@modelcontextprotocol/ext-apps` `App` class for host communication
+
+## Adding a New App
+
+1. Create `src/apps/<name>/tool.ts` using `defineApp()`
+2. Create `src/apps/<name>/ui/` with `index.html`, `app.ts`, and `styles.css`
+3. Run `bun run build:apps` to produce the single-file HTML
+4. The loader picks it up automatically on next server start
+
+## Testing
+
+See [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl (stateless, stateful, health check).
+
+## When Making Changes
+
+- After modifying any app UI, run `bun run build:apps` to rebuild
+- Must build before running — app UIs will 404 without a prior build
+- HTML files are cached in memory after first read — restart the server after rebuilding in production
+- Keep apps small and focused — each app should do one thing well
+- Don't add shared utilities unless three or more apps need the same thing
