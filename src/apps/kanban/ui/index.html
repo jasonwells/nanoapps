@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kanban Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+
+  <main id="app">
+    <div class="signal-badge" id="status-badge">
+      <span class="signal-dot"></span>
+      <span class="signal-label" id="status-label">Connecting</span>
+    </div>
+
+    <h1 class="title">Kanban</h1>
+    <p class="subtitle">multi-tool demo</p>
+
+    <div class="add-form">
+      <input type="text" id="task-input" placeholder="New task…" />
+      <button type="button" id="add-btn">Add</button>
+    </div>
+
+    <div class="board" id="board">
+      <div class="column" data-column="todo">
+        <h2 class="column-title">To Do</h2>
+        <div class="task-list" id="list-todo"></div>
+      </div>
+      <div class="column" data-column="in-progress">
+        <h2 class="column-title">In Progress</h2>
+        <div class="task-list" id="list-in-progress"></div>
+      </div>
+      <div class="column" data-column="done">
+        <h2 class="column-title">Done</h2>
+        <div class="task-list" id="list-done"></div>
+      </div>
+    </div>
+
+    <p class="message" id="message">&mdash;</p>
+  </main>
+
+  <script src="./app.ts" type="module"></script>
+</body>
+</html>

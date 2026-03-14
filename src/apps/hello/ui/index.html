@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hello Nanoapp</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Azeret+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- starfield layers -->
+  <div class="stars stars--near" aria-hidden="true"></div>
+  <div class="stars stars--mid" aria-hidden="true"></div>
+  <div class="stars stars--far" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <main id="app">
+    <div class="signal-badge" id="status-badge">
+      <span class="signal-dot"></span>
+      <span class="signal-label" id="status-label">Connecting</span>
+    </div>
+
+    <h1 class="greeting">Hello</h1>
+    <p class="subtitle">from <em>nanoapps</em></p>
+
+    <div class="transmission" id="transmission">
+      <div class="transmission-line">
+        <span class="transmission-key">timestamp</span>
+        <span class="transmission-val" id="time-value">—</span>
+      </div>
+      <div class="transmission-line">
+        <span class="transmission-key">origin</span>
+        <span class="transmission-val">mcp://nanoapps/hello</span>
+      </div>
+    </div>
+
+    <button type="button" id="ping-btn" disabled>
+      <span class="btn-text">Ping Server</span>
+      <span class="btn-ripple" aria-hidden="true"></span>
+    </button>
+  </main>
+
+  <script src="./app.ts" type="module"></script>
+</body>
+</html>

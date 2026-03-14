@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tic-Tac-Toe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Instrument+Serif&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="ink-wash" aria-hidden="true"></div>
+
+  <main id="app">
+    <div class="signal-badge" id="status-badge">
+      <span class="signal-dot"></span>
+      <span class="signal-label" id="status-label">Connecting</span>
+    </div>
+
+    <h1 class="title">Tic-Tac-Toe</h1>
+    <p class="subtitle">you · vs · machine</p>
+
+    <div class="scoreboard">
+      <span class="score score-x"><span class="score-label">x</span><span id="score-x">0</span></span>
+      <span class="score-sep">·</span>
+      <span class="score score-draw"><span class="score-label">draw</span><span id="score-draw">0</span></span>
+      <span class="score-sep">·</span>
+      <span class="score score-o"><span class="score-label">o</span><span id="score-o">0</span></span>
+    </div>
+
+    <div class="board-wrap">
+      <div class="board" id="board">
+        <button type="button" class="cell" data-index="0" aria-label="Cell 1"></button>
+        <button type="button" class="cell" data-index="1" aria-label="Cell 2"></button>
+        <button type="button" class="cell" data-index="2" aria-label="Cell 3"></button>
+        <button type="button" class="cell" data-index="3" aria-label="Cell 4"></button>
+        <button type="button" class="cell" data-index="4" aria-label="Cell 5"></button>
+        <button type="button" class="cell" data-index="5" aria-label="Cell 6"></button>
+        <button type="button" class="cell" data-index="6" aria-label="Cell 7"></button>
+        <button type="button" class="cell" data-index="7" aria-label="Cell 8"></button>
+        <button type="button" class="cell" data-index="8" aria-label="Cell 9"></button>
+      </div>
+    </div>
+
+    <p class="message" id="message">&mdash;</p>
+
+    <button type="button" class="new-game-btn" id="new-game-btn">
+      <span class="btn-text">New Game</span>
+    </button>
+  </main>
+
+  <script src="./app.ts" type="module"></script>
+</body>
+</html>
