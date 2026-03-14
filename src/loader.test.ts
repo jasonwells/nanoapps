@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectApps } from "./loader.ts";
@@ -33,7 +33,7 @@ describe("collectApps — error paths", () => {
 	test("skips app when import fails and logs error", async () => {
 		const appDir = join(dir, "broken");
 		await mkdir(appDir);
-		await writeFile(
+		await Bun.write(
 			join(appDir, "tool.ts"),
 			'throw new Error("broken import");',
 		);
@@ -45,7 +45,7 @@ describe("collectApps — error paths", () => {
 	test("loads app with legacy register() export", async () => {
 		const appDir = join(dir, "legacy");
 		await mkdir(appDir);
-		await writeFile(join(appDir, "tool.ts"), "export function register() {}");
+		await Bun.write(join(appDir, "tool.ts"), "export function register() {}");
 
 		const fns = await collectApps(dir);
 		expect(fns).toHaveLength(1);
@@ -55,7 +55,7 @@ describe("collectApps — error paths", () => {
 	test("warns and skips app with no register or default export", async () => {
 		const appDir = join(dir, "noexport");
 		await mkdir(appDir);
-		await writeFile(join(appDir, "tool.ts"), "export const foo = 1;");
+		await Bun.write(join(appDir, "tool.ts"), "export const foo = 1;");
 
 		const fns = await collectApps(dir);
 		expect(fns).toEqual([]);

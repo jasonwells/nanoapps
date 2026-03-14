@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
 	RESOURCE_MIME_TYPE,
@@ -74,10 +73,9 @@ export function defineApp(definition: AppDefinition): NanoApp {
 				{ mimeType: RESOURCE_MIME_TYPE },
 				async () => {
 					try {
-						cachedHtml ??= await readFile(
+						cachedHtml ??= await Bun.file(
 							join(import.meta.dir, "..", "dist", name, "app.html"),
-							"utf-8",
-						);
+						).text();
 						return {
 							contents: [
 								{
