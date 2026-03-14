@@ -47,6 +47,8 @@ Create a `ui/` folder with `index.html`, `app.ts`, and `styles.css`. Then run `b
 | `bun run dev` | Dev server with watch mode |
 | `bun run build:apps` | Build all app UIs into single HTML files |
 | `bun run start` | Production server |
+| `bun run check` | Lint with Biome |
+| `bun run fix` | Lint + autofix with Biome |
 | `bun run docker:build` | Build Docker image |
 | `bun run docker:run` | Run Docker container on port 3000 |
 
