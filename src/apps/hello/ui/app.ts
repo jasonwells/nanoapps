@@ -1,6 +1,20 @@
-import { App } from "@modelcontextprotocol/ext-apps";
+import {
+	App,
+	applyDocumentTheme,
+	applyHostFonts,
+	applyHostStyleVariables,
+} from "@modelcontextprotocol/ext-apps";
 
 const app = new App({ name: "Hello Nanoapp", version: "0.1.0" });
+
+function applyHostContext(ctx: ReturnType<typeof app.getHostContext>) {
+	if (!ctx) return;
+	if (ctx.theme) applyDocumentTheme(ctx.theme);
+	if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+	if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+
+app.onhostcontextchanged = applyHostContext;
 
 const badge = document.getElementById("status-badge") as HTMLElement;
 const statusLabel = document.getElementById("status-label") as HTMLElement;
@@ -32,7 +46,7 @@ function setConnected() {
 	btn.disabled = false;
 }
 
-app.connect();
+app.connect().then(() => applyHostContext(app.getHostContext()));
 
 function handleResult(result: { content?: { type: string; text?: string }[] }) {
 	const text = result.content?.find((c) => c.type === "text");

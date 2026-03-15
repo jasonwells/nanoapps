@@ -16,6 +16,19 @@
 	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* ===== light theme ===== */
+[data-theme="light"] {
+	--bg: #f5f3ee;
+	--surface: #ffffff;
+	--border: #d8d4cb;
+	--text: #1a1816;
+	--text-dim: #7a756b;
+	--amber: #b07d2e;
+	--amber-dim: #d4a95a;
+	--amber-glow: rgba(176, 125, 46, 0.1);
+	--green: #22a855;
+}
+
 /* ===== reset ===== */
 *,
 *::before,
@@ -111,6 +124,10 @@
 	to {
 		transform: translateY(-40px);
 	}
+}
+
+[data-theme="light"] .stars {
+	filter: invert(1) opacity(0.5);
 }
 
 /* ===== grain overlay ===== */

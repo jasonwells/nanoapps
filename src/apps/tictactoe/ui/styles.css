@@ -20,6 +20,21 @@
 	--ease-brush: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
+/* ===== light theme ===== */
+[data-theme="light"] {
+	--bg: #f4f2ec;
+	--surface: #ffffff;
+	--border: #d5d0c5;
+	--grid: #c5bfb2;
+	--text: #1a1816;
+	--text-dim: #78736a;
+	--ink: #3a3530;
+	--vermillion: #b83528;
+	--vermillion-bright: #d04030;
+	--vermillion-glow: rgba(184, 53, 40, 0.12);
+	--green: #22a855;
+}
+
 /* ===== reset ===== */
 *,
 *::before,
@@ -225,6 +240,9 @@ body {
 .cell:not(.occupied):hover {
 	background: rgba(200, 192, 176, 0.04);
 }
+[data-theme="light"] .cell:not(.occupied):hover {
+	background: rgba(0, 0, 0, 0.04);
+}
 .cell:not(.occupied):hover::after {
 	content: "";
 	position: absolute;
@@ -236,6 +254,9 @@ body {
 		transparent 70%
 	);
 	pointer-events: none;
+}
+[data-theme="light"] .cell:not(.occupied):hover::after {
+	background: radial-gradient(circle, rgba(0, 0, 0, 0.06) 0%, transparent 70%);
 }
 
 .cell.occupied {

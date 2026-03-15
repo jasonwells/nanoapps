@@ -46,6 +46,10 @@ See [docs/testing.md](docs/testing.md) for test structure, writing tests, and ru
 
 See [docs/curl-testing.md](docs/curl-testing.md) for manual testing with curl.
 
+## Theming
+
+See [docs/theming.md](docs/theming.md) for adding light/dark theme support to app UIs.
+
 ## When Making Changes
 
 - After modifying any app UI, run `bun run build:apps` to rebuild

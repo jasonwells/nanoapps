@@ -1,6 +1,21 @@
-import { App } from "@modelcontextprotocol/ext-apps";
+import {
+	App,
+	applyDocumentTheme,
+	applyHostFonts,
+	applyHostStyleVariables,
+} from "@modelcontextprotocol/ext-apps";
 
 const app = new App({ name: "Tic-Tac-Toe", version: "0.1.0" });
+
+/* ===== Host theme ===== */
+function applyHostContext(ctx: ReturnType<typeof app.getHostContext>) {
+	if (!ctx) return;
+	if (ctx.theme) applyDocumentTheme(ctx.theme);
+	if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
+	if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
+}
+
+app.onhostcontextchanged = applyHostContext;
 
 /* ===== DOM refs ===== */
 const badge = document.getElementById("status-badge") as HTMLElement;
@@ -246,7 +261,7 @@ app.ontoolresult = (result: {
 };
 
 /* ===== Init ===== */
-app.connect();
+app.connect().then(() => applyHostContext(app.getHostContext()));
 badge.classList.add("connected");
 statusLabel.textContent = "Connected";
 startNewGame();
