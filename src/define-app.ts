@@ -23,7 +23,7 @@ interface AppDefinition {
 	handler: (args: Record<string, unknown>) => Promise<string | ToolContent[]>;
 }
 
-export type RegisterFn = (server: McpServer) => void;
+export type RegisterFn = (server: McpServer, baseDir?: string) => void;
 
 interface NanoApp {
 	name: string;
@@ -36,7 +36,7 @@ export function defineApp(definition: AppDefinition): NanoApp {
 
 	return {
 		name,
-		register(server: McpServer) {
+		register(server: McpServer, baseDir?: string) {
 			registerAppTool(
 				server,
 				name,
@@ -66,6 +66,9 @@ export function defineApp(definition: AppDefinition): NanoApp {
 			);
 
 			let cachedHtml: string | undefined;
+			const htmlPath = baseDir
+				? join(baseDir, "app.html")
+				: join(import.meta.dir, "..", "dist", name, "app.html");
 			registerAppResource(
 				server,
 				resourceUri,
@@ -73,9 +76,7 @@ export function defineApp(definition: AppDefinition): NanoApp {
 				{ mimeType: RESOURCE_MIME_TYPE },
 				async () => {
 					try {
-						cachedHtml ??= await Bun.file(
-							join(import.meta.dir, "..", "dist", name, "app.html"),
-						).text();
+						cachedHtml ??= await Bun.file(htmlPath).text();
 						return {
 							contents: [
 								{

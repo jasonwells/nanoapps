@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { collectApps } from "./loader.ts";
 
 describe("collectApps", () => {
-	test("discovers apps from src/apps directory", async () => {
+	test("discovers apps from dist directory", async () => {
 		const fns = await collectApps();
 		expect(fns.length).toBeGreaterThan(0);
 	});
@@ -34,7 +34,7 @@ describe("collectApps — error paths", () => {
 		const appDir = join(dir, "broken");
 		await mkdir(appDir);
 		await Bun.write(
-			join(appDir, "tool.ts"),
+			join(appDir, "tool.js"),
 			'throw new Error("broken import");',
 		);
 
@@ -45,17 +45,35 @@ describe("collectApps — error paths", () => {
 	test("loads app with legacy register() export", async () => {
 		const appDir = join(dir, "legacy");
 		await mkdir(appDir);
-		await Bun.write(join(appDir, "tool.ts"), "export function register() {}");
+		await Bun.write(
+			join(appDir, "tool.js"),
+			"export function register(server, baseDir) { globalThis.__testBaseDir = baseDir; }",
+		);
 
 		const fns = await collectApps(dir);
 		expect(fns).toHaveLength(1);
-		expect(typeof fns[0]).toBe("function");
+		fns[0]({} as never);
+		expect(globalThis.__testBaseDir).toBe(appDir);
+	});
+
+	test("passes baseDir to defineApp register function", async () => {
+		const appDir = join(dir, "defapp");
+		await mkdir(appDir);
+		await Bun.write(
+			join(appDir, "tool.js"),
+			"export default { name: 'defapp', register(server, baseDir) { globalThis.__testBaseDir2 = baseDir; } };",
+		);
+
+		const fns = await collectApps(dir);
+		expect(fns).toHaveLength(1);
+		fns[0]({} as never);
+		expect(globalThis.__testBaseDir2).toBe(appDir);
 	});
 
 	test("warns and skips app with no register or default export", async () => {
 		const appDir = join(dir, "noexport");
 		await mkdir(appDir);
-		await Bun.write(join(appDir, "tool.ts"), "export const foo = 1;");
+		await Bun.write(join(appDir, "tool.js"), "export const foo = 1;");
 
 		const fns = await collectApps(dir);
 		expect(fns).toEqual([]);
