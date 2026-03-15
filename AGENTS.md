@@ -11,7 +11,7 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 - `src/mcp.ts` encapsulates all session/transport management via `createMcpHandler()` — framework-agnostic (`Request` → `Response`)
 - `src/hono.ts` provides `mcpHandler()`, a thin Hono adapter over `createMcpHandler()`
 - `src/define-app.ts` provides `defineApp()` which handles all MCP registration boilerplate
-- `defineApp()` supports single-tool (one handler) or multi-tool (a `tools` array sharing one UI resource)
+- `defineApp()` supports single-tool, multi-tool, and tool-only (no UI) apps — the loader auto-detects based on whether `app.html` exists
 - `src/build.ts` exports `buildApps()` and `watchApps()` for compiling apps (tool.ts → tool.js, ui/ → app.html)
 - `src/cli.ts` is the CLI entry point (`nanoapps build [--watch]`) — dogfooded by `bun run build:apps`
 - `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, and types
@@ -45,12 +45,7 @@ bun run fix              # Lint + autofix (Biome)
 
 ## Adding a New App
 
-1. Create `src/apps/<name>/tool.ts` using `defineApp()`
-2. Create `src/apps/<name>/ui/` with `index.html`, `app.ts`, and `styles.css`
-3. Run `bun run build:apps` to produce `dist/<name>/tool.js` + `app.html`
-4. The loader picks it up automatically on next server start
-
-For multi-tool apps (multiple tools sharing one UI), pass a `tools` array instead of `description`/`handler`. See `src/apps/kanban/` for a working example.
+See [docs/adding-apps.md](docs/adding-apps.md) for steps, app types (single-tool, multi-tool, tool-only), and examples.
 
 ## Testing
 
@@ -83,3 +78,5 @@ See [docs/theming.md](docs/theming.md) for adding light/dark theme support to ap
 - **MCP transport**: Use `WebStandardStreamableHTTPServerTransport` (not `StreamableHTTPServerTransport`) — the latter needs Node.js req/res which Bun/Hono don't provide
 - **Accept header**: MCP requests require `Accept: application/json, text/event-stream` or the transport rejects them
 - **Body stream consumption**: In `mcp.ts`, body is parsed once and passed via `parsedBody` option to avoid double-reading the request stream
+- **registerAppTool requires `_meta.ui`**: `registerAppTool` from `@modelcontextprotocol/ext-apps/server` crashes if `_meta.ui` is omitted. Tool-only apps (no UI) must use `server.tool()` from the MCP SDK directly instead.
+- **Tool-only htmlDir signal**: The loader passes `htmlDir=false` (not `undefined`) when no `app.html` exists. `undefined` still means "use co-located fallback".

@@ -43,7 +43,7 @@ export async function collectApps(
 		}
 
 		// Check for co-located app.html first
-		let htmlDir: string | undefined;
+		let htmlDir: string | false | undefined;
 		try {
 			await access(join(dirPath, "app.html"));
 			htmlDir = dirPath;
@@ -54,8 +54,11 @@ export async function collectApps(
 					await access(join(distDir, dir.name, "app.html"));
 					htmlDir = join(distDir, dir.name);
 				} catch {
-					// no HTML in distDir either
+					// no HTML anywhere — tool-only app
+					htmlDir = false;
 				}
+			} else {
+				htmlDir = false;
 			}
 		}
 
@@ -66,10 +69,12 @@ export async function collectApps(
 		if (def?.register) {
 			const originalRegister = def.register as (
 				server: Parameters<RegisterFn>[0],
-				htmlDir?: string,
+				htmlDir?: string | false,
 			) => void;
 			fns.push(
-				htmlDir ? (server) => originalRegister(server, htmlDir) : def.register,
+				htmlDir !== false
+					? (server) => originalRegister(server, htmlDir as string)
+					: (server) => originalRegister(server, false),
 			);
 			console.log(`  loaded app: ${def.name ?? dir.name}`);
 			// legacy register() export

@@ -22,10 +22,10 @@ The server starts at `http://localhost:3000`. Connect any MCP client to `http://
 
 ## How it works
 
-Each nanoapp lives in `src/apps/<name>/` with two parts:
+Each nanoapp lives in `src/apps/<name>/` with up to two parts:
 
-- **`tool.ts`** — server-side logic using `defineApp()`, which registers the MCP tool and its UI resource
-- **`ui/`** — HTML, TypeScript, and CSS bundled into a single self-contained HTML file by Bun
+- **`tool.ts`** — server-side logic using `defineApp()`, which registers the MCP tool (and optionally its UI resource)
+- **`ui/`** *(optional)* — HTML, TypeScript, and CSS bundled into a single self-contained HTML file by Bun
 
 The server supports both **stateful** (session-based) and **stateless** (per-request) MCP connections on a single `/mcp` endpoint.
 
@@ -45,7 +45,23 @@ export default defineApp({
 });
 ```
 
-Create a `ui/` folder with `index.html`, `app.ts`, and `styles.css`. Then run `bun run build:apps`.
+Add a `ui/` folder with `index.html`, `app.ts`, and `styles.css` for an interactive UI, then run `bun run build:apps`.
+
+### Tool-only apps
+
+Apps don't need a UI. Just omit the `ui/` directory — the tool registers without a resource:
+
+```ts
+// src/apps/guid/tool.ts
+import { defineApp } from "../../define-app.ts";
+
+export default defineApp({
+  name: "guid",
+  title: "GUID Generator",
+  description: "Generate a random GUID/UUID v4.",
+  handler: async () => crypto.randomUUID(),
+});
+```
 
 ### Multi-tool apps
 
@@ -76,7 +92,7 @@ export default defineApp({
 // Registers: kanban_list_tasks, kanban_add_task
 ```
 
-See `src/apps/kanban/` for a full working example.
+Multi-tool apps work with or without a UI. See `src/apps/kanban/` for a full working example.
 
 ## Scripts
 
@@ -122,6 +138,20 @@ const myApp = defineApp({
   inputSchema: { name: z.string() },
   handler: async (args) => `Hello, ${args.name}!`,
 });
+```
+
+### Tool-only apps
+
+```ts
+import { defineApp } from "nanoapps";
+
+const guid = defineApp({
+  name: "guid",
+  title: "GUID Generator",
+  description: "Generate a random GUID/UUID v4.",
+  handler: async () => crypto.randomUUID(),
+});
+// No UI resource — just a tool
 ```
 
 ### Multi-tool apps

@@ -113,7 +113,7 @@ export default {
 		delete (globalThis as Record<string, unknown>).__testColocatedDir;
 	});
 
-	test("no htmlDir when neither co-located nor distDir has HTML", async () => {
+	test("passes false htmlDir when neither co-located nor distDir has HTML", async () => {
 		const appDir = join(dir, "myapp");
 		await mkdir(appDir);
 
@@ -128,9 +128,7 @@ export default {
 		expect(fns).toHaveLength(1);
 
 		fns[0]({} as never);
-		expect(
-			(globalThis as Record<string, unknown>).__testNoHtmlDir,
-		).toBeUndefined();
+		expect((globalThis as Record<string, unknown>).__testNoHtmlDir).toBe(false);
 		delete (globalThis as Record<string, unknown>).__testNoHtmlDir;
 	});
 });
@@ -227,7 +225,7 @@ export default {
 		delete (globalThis as Record<string, unknown>).__testHtmlDir;
 	});
 
-	test("does not wrap register when no co-located app.html", async () => {
+	test("passes false htmlDir when no co-located app.html", async () => {
 		const appDir = join(dir, "nohtml");
 		await mkdir(appDir);
 		const toolCode = `
@@ -241,9 +239,7 @@ export default {
 		expect(fns).toHaveLength(1);
 
 		fns[0]({} as never);
-		expect(
-			(globalThis as Record<string, unknown>).__testHtmlDir,
-		).toBeUndefined();
+		expect((globalThis as Record<string, unknown>).__testHtmlDir).toBe(false);
 		delete (globalThis as Record<string, unknown>).__testHtmlDir;
 	});
 });

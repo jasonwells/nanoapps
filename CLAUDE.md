@@ -6,4 +6,6 @@ See @AGENTS.md for architecture, conventions, commands, gotchas, and contributio
 
 See @docs/curl-testing.md for manual testing with curl.
 
+See @docs/adding-apps.md for creating new apps (single-tool, multi-tool, tool-only).
+
 See @docs/theming.md for adding light/dark theme support to app UIs.

@@ -128,37 +128,61 @@ export function defineApp(definition: AppDefinition): NanoApp {
 
 	return {
 		name,
-		register(server: McpServer, htmlDir?: string) {
+		register(server: McpServer, htmlDir?: string | false) {
+			const hasUi = htmlDir !== false;
+
 			if (isMultiTool(definition)) {
 				for (const tool of definition.tools) {
 					const fullName = `${name}_${tool.name}`;
-					registerAppTool(
-						server,
-						fullName,
-						{
-							title: `${title}: ${tool.description}`,
-							description: tool.description,
-							inputSchema: tool.inputSchema ?? {},
-							_meta: { ui: { resourceUri } },
-						},
-						wrapHandler(fullName, tool.handler),
-					);
+					const handler = wrapHandler(fullName, tool.handler);
+					if (hasUi) {
+						registerAppTool(
+							server,
+							fullName,
+							{
+								title: `${title}: ${tool.description}`,
+								description: tool.description,
+								inputSchema: tool.inputSchema ?? {},
+								_meta: { ui: { resourceUri } },
+							},
+							handler,
+						);
+					} else {
+						server.tool(
+							fullName,
+							`${title}: ${tool.description}`,
+							tool.inputSchema ?? {},
+							handler,
+						);
+					}
 				}
 			} else {
-				registerAppTool(
-					server,
-					name,
-					{
-						title,
-						description: definition.description,
-						inputSchema: definition.inputSchema ?? {},
-						_meta: { ui: { resourceUri } },
-					},
-					wrapHandler(name, definition.handler),
-				);
+				const handler = wrapHandler(name, definition.handler);
+				if (hasUi) {
+					registerAppTool(
+						server,
+						name,
+						{
+							title,
+							description: definition.description,
+							inputSchema: definition.inputSchema ?? {},
+							_meta: { ui: { resourceUri } },
+						},
+						handler,
+					);
+				} else {
+					server.tool(
+						name,
+						definition.description,
+						definition.inputSchema ?? {},
+						handler,
+					);
+				}
 			}
 
-			registerResource(server, resourceUri, htmlDir);
+			if (hasUi) {
+				registerResource(server, resourceUri, htmlDir);
+			}
 		},
 	};
 }

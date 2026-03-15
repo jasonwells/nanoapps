@@ -45,6 +45,24 @@ mock.module("@modelcontextprotocol/ext-apps/server", () => ({
 
 const { defineApp } = await import("./define-app.ts");
 
+/** Fake McpServer that captures server.tool() calls in the same capturedTools array. */
+function fakeServer() {
+	return {
+		tool: (
+			name: string,
+			description: string,
+			inputSchema: Record<string, unknown>,
+			handler: ToolHandler,
+		) => {
+			capturedTools.push({
+				name,
+				options: { description, inputSchema },
+				handler,
+			});
+		},
+	} as never;
+}
+
 beforeEach(() => {
 	capturedTools.length = 0;
 	capturedResourceUri = undefined;
@@ -304,5 +322,74 @@ describe("defineApp — multi-tool", () => {
 			],
 		}).register({} as never);
 		expect(capturedTools[0].options.inputSchema).toEqual(schema);
+	});
+});
+
+describe("defineApp — tool-only (no UI)", () => {
+	test("single tool: no resource registered when htmlDir is false", () => {
+		defineApp(base).register(fakeServer(), false);
+		expect(capturedTools).toHaveLength(1);
+		expect(capturedResourceUri).toBeUndefined();
+		expect(capturedResourceHandler).toBeUndefined();
+	});
+
+	test("single tool: no _meta.ui on tool when htmlDir is false", () => {
+		defineApp(base).register(fakeServer(), false);
+		expect(capturedTools[0].options._meta).toBeUndefined();
+	});
+
+	test("single tool: handler still works without UI", async () => {
+		defineApp({ ...base, handler: async () => "no-ui" }).register(
+			fakeServer(),
+			false,
+		);
+		const result = await capturedTools[0].handler({});
+		expect(result).toEqual({
+			content: [{ type: "text", text: "no-ui" }],
+		});
+	});
+
+	test("multi-tool: no resource registered when htmlDir is false", () => {
+		defineApp({
+			name: "multi",
+			title: "Multi",
+			tools: [
+				{ name: "a", description: "A", handler: async () => "a" },
+				{ name: "b", description: "B", handler: async () => "b" },
+			],
+		}).register(fakeServer(), false);
+		expect(capturedTools).toHaveLength(2);
+		expect(capturedResourceUri).toBeUndefined();
+		expect(capturedResourceHandler).toBeUndefined();
+	});
+
+	test("multi-tool: no _meta.ui on any tool when htmlDir is false", () => {
+		defineApp({
+			name: "multi",
+			title: "Multi",
+			tools: [
+				{ name: "a", description: "A", handler: async () => "a" },
+				{ name: "b", description: "B", handler: async () => "b" },
+			],
+		}).register(fakeServer(), false);
+		for (const tool of capturedTools) {
+			expect(tool.options._meta).toBeUndefined();
+		}
+	});
+
+	test("multi-tool: handlers still work without UI", async () => {
+		defineApp({
+			name: "multi",
+			title: "Multi",
+			tools: [
+				{ name: "a", description: "A", handler: async () => "result-a" },
+				{ name: "b", description: "B", handler: async () => "result-b" },
+			],
+		}).register(fakeServer(), false);
+		const results = await Promise.all(capturedTools.map((t) => t.handler({})));
+		expect(results.map((r) => r.content)).toEqual([
+			[{ type: "text", text: "result-a" }],
+			[{ type: "text", text: "result-b" }],
+		]);
 	});
 });
