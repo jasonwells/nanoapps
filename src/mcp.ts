@@ -53,8 +53,10 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		}
 	}
 
-	// eslint-disable-next-line @typescript-eslint/no-explicit-any -- JSON-RPC body is untyped
-	function describeRequest(body: any): string {
+	function describeRequest(body: {
+		method?: string;
+		params?: Record<string, unknown>;
+	}): string {
 		const method: string = body?.method ?? "unknown";
 		const params = body?.params;
 		if (method === "tools/call" && params?.name) {
@@ -75,7 +77,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
 			touch(sessionId as string);
 			const body = c.req.method === "POST" ? await c.req.json() : undefined;
 			if (body?.method) {
-				const short = sessionId!.slice(0, 8);
+				const short = sessionId?.slice(0, 8);
 				console.log(`  mcp ← ${describeRequest(body)} [session:${short}]`);
 			}
 			return existing.transport.handleRequest(c.req.raw, {
