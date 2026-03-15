@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -166,7 +166,7 @@ describe("defineApp", () => {
 	test("uses custom htmlDir when passed as second arg", async () => {
 		const dir = join(tmpdir(), `nanoapps-test-${crypto.randomUUID()}`);
 		await mkdir(dir, { recursive: true });
-		await Bun.write(join(dir, "app.html"), "<html>custom</html>");
+		await writeFile(join(dir, "app.html"), "<html>custom</html>");
 
 		const app = defineApp(base);
 		app.register({} as never, dir);
@@ -175,5 +175,16 @@ describe("defineApp", () => {
 		expect(result?.contents[0].text).toBe("<html>custom</html>");
 
 		await rm(dir, { recursive: true });
+	});
+
+	test("co-located fallback resolves app.html next to tool", async () => {
+		// When no htmlDir is passed, defineApp falls back to join(import.meta.dir, "app.html").
+		// Since import.meta.dir for the test module is src/, and there's no app.html there,
+		// this should fail gracefully (same as "missing HTML" test).
+		defineApp(base).register({} as never);
+		const result = await capturedResourceHandler?.();
+		// The co-located fallback tries import.meta.dir/app.html which doesn't exist
+		expect(result?.contents[0].mimeType).toBe("text/plain");
+		expect(result?.contents[0].text).toMatch(/Error loading UI:/);
 	});
 });

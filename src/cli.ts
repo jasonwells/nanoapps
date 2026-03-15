@@ -1,16 +1,26 @@
 #!/usr/bin/env bun
 import { resolve } from "node:path";
-import { buildApps } from "./build.ts";
+import { buildApps, watchApps } from "./build.ts";
 
-const [command] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const command = args[0];
 
 if (command === "build") {
-	const appsDir = resolve(process.argv[3] ?? "src/apps");
-	const outDir = resolve(process.argv[4] ?? "dist");
+	const positional = args.filter((a) => !a.startsWith("--"));
+	const appsDir = resolve(positional[1] ?? "src/apps");
+	const outDir = resolve(positional[2] ?? "dist");
+	const shouldWatch = args.includes("--watch");
+
 	console.log(`Building apps: ${appsDir} → ${outDir}`);
-	await buildApps({ appsDir, outDir });
-	console.log("Done.");
+
+	if (shouldWatch) {
+		await watchApps({ appsDir, outDir });
+		// Keep process alive — watchApps runs in background
+	} else {
+		await buildApps({ appsDir, outDir });
+		console.log("Done.");
+	}
 } else {
-	console.error(`Usage: nanoapps build [appsDir] [outDir]`);
+	console.error("Usage: nanoapps build [appsDir] [outDir] [--watch]");
 	process.exit(1);
 }

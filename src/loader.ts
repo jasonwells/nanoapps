@@ -2,10 +2,26 @@ import { access, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import type { RegisterFn } from "./define-app.ts";
 
-const APPS_DIR = process.env.NANOAPPS_DIR ?? join(import.meta.dir, "apps");
+const DEFAULT_APPS_DIR =
+	process.env.NANOAPPS_DIR ?? join(import.meta.dir, "apps");
+
+export interface CollectAppsOptions {
+	/** Directory containing app folders to load (default: NANOAPPS_DIR or src/apps) */
+	appsDir?: string;
+	/** Directory containing built HTML when loading source tools (e.g. "dist") */
+	distDir?: string;
+}
 
 /** Discovers all apps at startup and returns their register functions. */
-export async function collectApps(appsDir = APPS_DIR): Promise<RegisterFn[]> {
+export async function collectApps(
+	options?: string | CollectAppsOptions,
+): Promise<RegisterFn[]> {
+	const appsDir =
+		typeof options === "string"
+			? options
+			: (options?.appsDir ?? DEFAULT_APPS_DIR);
+	const distDir = typeof options === "string" ? undefined : options?.distDir;
+
 	const entries = await readdir(appsDir, { withFileTypes: true });
 	const appDirs = entries.filter((e) => e.isDirectory());
 	const fns: RegisterFn[] = [];
@@ -26,13 +42,21 @@ export async function collectApps(appsDir = APPS_DIR): Promise<RegisterFn[]> {
 			}
 		}
 
-		// Check for co-located app.html
+		// Check for co-located app.html first
 		let htmlDir: string | undefined;
 		try {
 			await access(join(dirPath, "app.html"));
 			htmlDir = dirPath;
 		} catch {
-			// no co-located HTML — use default path
+			// No co-located HTML — check distDir fallback
+			if (distDir) {
+				try {
+					await access(join(distDir, dir.name, "app.html"));
+					htmlDir = join(distDir, dir.name);
+				} catch {
+					// no HTML in distDir either
+				}
+			}
 		}
 
 		// defineApp() default export

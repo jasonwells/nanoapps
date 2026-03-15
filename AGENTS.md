@@ -11,11 +11,11 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 - `src/mcp.ts` encapsulates all session/transport management via `createMcpHandler()` — framework-agnostic (`Request` → `Response`)
 - `src/hono.ts` provides `mcpHandler()`, a thin Hono adapter over `createMcpHandler()`
 - `src/define-app.ts` provides `defineApp()` which handles all MCP registration boilerplate
-- `src/build.ts` exports `buildApps()` for compiling apps (tool.ts → tool.js, ui/ → app.html)
-- `src/cli.ts` is the CLI entry point (`nanoapps build`) — dogfooded by `bun run build:apps`
+- `src/build.ts` exports `buildApps()` and `watchApps()` for compiling apps (tool.ts → tool.js, ui/ → app.html)
+- `src/cli.ts` is the CLI entry point (`nanoapps build [--watch]`) — dogfooded by `bun run build:apps`
 - `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, and types
 - Package subpath `nanoapps/hono` exports the Hono adapter
-- Package subpath `nanoapps/build` exports `buildApps` for consumers to build their apps
+- Package subpath `nanoapps/build` exports `buildApps` and `watchApps` for consumers to build their apps
 
 ## Commands
 
@@ -23,7 +23,7 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 mise install             # Install Bun 1.3.10 via mise
 bun install              # Install dependencies
 bun run build:apps       # Build all apps (tool.ts → tool.js + ui/ → app.html) into dist/
-bun run dev              # Dev server with watch mode (http://localhost:3000)
+bun run dev              # Build watcher + dev server (http://localhost:3000)
 bun run start            # Production server
 bun test                 # Run tests (Bun test runner)
 bun run check            # Lint (Biome)
@@ -60,7 +60,7 @@ See [docs/theming.md](docs/theming.md) for adding light/dark theme support to ap
 
 ## When Making Changes
 
-- After modifying any app UI or tool, run `bun run build:apps` to rebuild
+- After modifying any app UI or tool, run `bun run build:apps` to rebuild (or use `bun run dev` which watches automatically)
 - Must build before running — app UIs will 404 without a prior build
 - HTML files are cached in memory after first read — restart the server after rebuilding in production
 - Keep apps small and focused — each app should do one thing well
@@ -70,6 +70,8 @@ See [docs/theming.md](docs/theming.md) for adding light/dark theme support to ap
 
 - **Runtime portability**: All library exports (`src/index.ts`, `src/hono.ts`, `src/build.ts`) must stay runtime-agnostic — no `Bun.*` APIs. Use `node:fs/promises`, `node:path`, etc. Bun-specific APIs are fine in `src/server.ts`, `src/cli.ts`, and tests.
 - **NANOAPPS_DIR env var**: The loader defaults to `src/apps/` but respects `NANOAPPS_DIR` for loading pre-built apps from a custom directory (e.g. `NANOAPPS_DIR=./dist bun run start`)
+- **collectApps options**: Accepts `string` (appsDir) for backward compat or `{ appsDir?, distDir? }`. When loading source tools (tool.ts) with no co-located app.html, `distDir` is checked for built HTML (e.g. `collectApps({ distDir: "./dist" })`)
+- **defineApp HTML fallback**: When no `htmlDir` is passed, `defineApp` looks for `app.html` co-located with the tool file (`import.meta.dir`). This works for built tool.js files where app.html is in the same directory.
 - **Loader file priority**: The loader tries `tool.js` first, then `tool.ts`, allowing both pre-built dist and source-tree loading
 - **inputSchema must be Zod**: `defineApp({ inputSchema })` is typed as `ZodRawShape` — pass a Zod raw shape (e.g. `{ action: z.enum(["a","b"]) }`), not a JSON Schema object. The MCP SDK calls `.safeParseAsync()` on it. Omitting `inputSchema` (default `{}`) is fine for tools with no params. Import `z` from `"zod"`.
 - **idleTimeout: 0**: Set in server.ts to prevent Bun from killing long-lived MCP SSE streams

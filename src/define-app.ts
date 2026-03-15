@@ -68,7 +68,7 @@ export function defineApp(definition: AppDefinition): NanoApp {
 
 			const htmlPath = htmlDir
 				? join(htmlDir, "app.html")
-				: join(import.meta.dir, "..", "dist", name, "app.html");
+				: join(import.meta.dir, "app.html");
 
 			let cachedHtml: string | undefined;
 			registerAppResource(
