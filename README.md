@@ -47,6 +47,37 @@ export default defineApp({
 
 Create a `ui/` folder with `index.html`, `app.ts`, and `styles.css`. Then run `bun run build:apps`.
 
+### Multi-tool apps
+
+Multiple tools can share a single UI by passing a `tools` array. Each tool name is auto-prefixed with the app name:
+
+```ts
+// src/apps/kanban/tool.ts
+import { defineApp } from "../../define-app.ts";
+import { z } from "zod";
+
+export default defineApp({
+  name: "kanban",
+  title: "Kanban Board",
+  tools: [
+    {
+      name: "list_tasks",
+      description: "List all tasks on the board",
+      handler: async () => JSON.stringify({ board: {} }),
+    },
+    {
+      name: "add_task",
+      description: "Add a new task",
+      inputSchema: { title: z.string() },
+      handler: async (args) => JSON.stringify({ added: args.title }),
+    },
+  ],
+});
+// Registers: kanban_list_tasks, kanban_add_task
+```
+
+See `src/apps/kanban/` for a full working example.
+
 ## Scripts
 
 | Command | Description |
@@ -91,6 +122,33 @@ const myApp = defineApp({
   inputSchema: { name: z.string() },
   handler: async (args) => `Hello, ${args.name}!`,
 });
+```
+
+### Multi-tool apps
+
+```ts
+import { defineApp } from "nanoapps";
+import { z } from "zod";
+
+const kanban = defineApp({
+  name: "kanban",
+  title: "Kanban Board",
+  tools: [
+    {
+      name: "list_tasks",
+      description: "List all tasks",
+      handler: async () => JSON.stringify({ board: {} }),
+    },
+    {
+      name: "add_task",
+      description: "Add a task",
+      inputSchema: { title: z.string() },
+      handler: async (args) => JSON.stringify({ added: args.title }),
+    },
+  ],
+});
+// Registers tools: kanban_list_tasks, kanban_add_task
+// Both share a single UI resource: ui://kanban/app.html
 ```
 
 ### Build apps

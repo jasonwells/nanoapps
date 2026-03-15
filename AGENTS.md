@@ -11,6 +11,7 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 - `src/mcp.ts` encapsulates all session/transport management via `createMcpHandler()` — framework-agnostic (`Request` → `Response`)
 - `src/hono.ts` provides `mcpHandler()`, a thin Hono adapter over `createMcpHandler()`
 - `src/define-app.ts` provides `defineApp()` which handles all MCP registration boilerplate
+- `defineApp()` supports single-tool (one handler) or multi-tool (a `tools` array sharing one UI resource)
 - `src/build.ts` exports `buildApps()` and `watchApps()` for compiling apps (tool.ts → tool.js, ui/ → app.html)
 - `src/cli.ts` is the CLI entry point (`nanoapps build [--watch]`) — dogfooded by `bun run build:apps`
 - `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, and types
@@ -36,6 +37,7 @@ bun run fix              # Lint + autofix (Biome)
 - Bun APIs (`Bun.file`, `Bun.build`, `Bun.spawn`, etc.) are fine in `src/server.ts`, `src/cli.ts`, and tests
 - TypeScript strict mode — no `any` unless unavoidable
 - Each app's `tool.ts` default-exports a `defineApp()` call
+- Multi-tool apps use `tools: [{ name, description, inputSchema, handler }]` — each tool name is auto-prefixed with the app name (e.g. `"kanban"` + `"add_task"` → `"kanban_add_task"`)
 - Shared types (e.g. `RegisterFn`, `McpHandlerOptions`) are exported from `src/index.ts`
 - Resource URIs follow the pattern `ui://<app-name>/app.html`
 - Client-side code uses `@modelcontextprotocol/ext-apps` `App` class for host communication
@@ -47,6 +49,8 @@ bun run fix              # Lint + autofix (Biome)
 2. Create `src/apps/<name>/ui/` with `index.html`, `app.ts`, and `styles.css`
 3. Run `bun run build:apps` to produce `dist/<name>/tool.js` + `app.html`
 4. The loader picks it up automatically on next server start
+
+For multi-tool apps (multiple tools sharing one UI), pass a `tools` array instead of `description`/`handler`. See `src/apps/kanban/` for a working example.
 
 ## Testing
 

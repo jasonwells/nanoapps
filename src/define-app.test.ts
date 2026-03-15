@@ -11,9 +11,13 @@ type ResourceHandler = () => Promise<{
 	contents: { uri: string; mimeType: string; text: string }[];
 }>;
 
-let capturedToolName: string | undefined;
-let capturedToolOptions: Record<string, unknown> | undefined;
-let capturedToolHandler: ToolHandler | undefined;
+interface CapturedTool {
+	name: string;
+	options: Record<string, unknown>;
+	handler: ToolHandler;
+}
+
+const capturedTools: CapturedTool[] = [];
 let capturedResourceUri: string | undefined;
 let capturedResourceHandler: ResourceHandler | undefined;
 
@@ -24,9 +28,7 @@ mock.module("@modelcontextprotocol/ext-apps/server", () => ({
 		options: Record<string, unknown>,
 		handler: ToolHandler,
 	) => {
-		capturedToolName = name;
-		capturedToolOptions = options;
-		capturedToolHandler = handler;
+		capturedTools.push({ name, options, handler });
 	},
 	registerAppResource: (
 		_server: unknown,
@@ -44,9 +46,7 @@ mock.module("@modelcontextprotocol/ext-apps/server", () => ({
 const { defineApp } = await import("./define-app.ts");
 
 beforeEach(() => {
-	capturedToolName = undefined;
-	capturedToolOptions = undefined;
-	capturedToolHandler = undefined;
+	capturedTools.length = 0;
 	capturedResourceUri = undefined;
 	capturedResourceHandler = undefined;
 });
@@ -58,7 +58,7 @@ const base = {
 	handler: async () => "hello",
 };
 
-describe("defineApp", () => {
+describe("defineApp — single tool", () => {
 	test("returns NanoApp with correct name", () => {
 		expect(defineApp(base).name).toBe("test-tool");
 	});
@@ -69,9 +69,9 @@ describe("defineApp", () => {
 
 	test("registers tool with correct name and metadata", () => {
 		defineApp(base).register({} as never);
-		expect(capturedToolName).toBe("test-tool");
-		expect(capturedToolOptions?.title).toBe("Test Tool");
-		expect(capturedToolOptions?.description).toBe("A test tool");
+		expect(capturedTools[0].name).toBe("test-tool");
+		expect(capturedTools[0].options.title).toBe("Test Tool");
+		expect(capturedTools[0].options.description).toBe("A test tool");
 	});
 
 	test("constructs resource URI from app name", () => {
@@ -81,7 +81,7 @@ describe("defineApp", () => {
 
 	test("sets resource URI in tool _meta", () => {
 		defineApp(base).register({} as never);
-		const meta = capturedToolOptions?._meta as {
+		const meta = capturedTools[0].options._meta as {
 			ui: { resourceUri: string };
 		};
 		expect(meta.ui.resourceUri).toBe("ui://test-tool/app.html");
@@ -89,20 +89,20 @@ describe("defineApp", () => {
 
 	test("defaults inputSchema to empty object", () => {
 		defineApp(base).register({} as never);
-		expect(capturedToolOptions?.inputSchema).toEqual({});
+		expect(capturedTools[0].options.inputSchema).toEqual({});
 	});
 
 	test("passes custom inputSchema through", () => {
 		const schema = { foo: "bar" };
 		defineApp({ ...base, inputSchema: schema }).register({} as never);
-		expect(capturedToolOptions?.inputSchema).toEqual(schema);
+		expect(capturedTools[0].options.inputSchema).toEqual(schema);
 	});
 
 	test("wraps string handler result in text content", async () => {
 		defineApp({ ...base, handler: async () => "hello world" }).register(
 			{} as never,
 		);
-		const result = await capturedToolHandler?.({});
+		const result = await capturedTools[0].handler({});
 		expect(result).toEqual({
 			content: [{ type: "text", text: "hello world" }],
 		});
@@ -111,7 +111,7 @@ describe("defineApp", () => {
 	test("passes array handler result through", async () => {
 		const content = [{ type: "text", text: "custom" }];
 		defineApp({ ...base, handler: async () => content }).register({} as never);
-		const result = await capturedToolHandler?.({});
+		const result = await capturedTools[0].handler({});
 		expect(result).toEqual({ content });
 	});
 
@@ -124,7 +124,7 @@ describe("defineApp", () => {
 				return "ok";
 			},
 		}).register({} as never);
-		await capturedToolHandler?.({ foo: "bar" });
+		await capturedTools[0].handler({ foo: "bar" });
 		expect(received).toEqual({ foo: "bar" });
 	});
 
@@ -135,7 +135,7 @@ describe("defineApp", () => {
 				throw new Error("boom");
 			},
 		}).register({} as never);
-		const result = await capturedToolHandler?.({});
+		const result = await capturedTools[0].handler({});
 		expect(result).toEqual({
 			content: [{ type: "text", text: "boom" }],
 			isError: true,
@@ -149,7 +149,7 @@ describe("defineApp", () => {
 				throw "string error";
 			},
 		}).register({} as never);
-		const result = await capturedToolHandler?.({});
+		const result = await capturedTools[0].handler({});
 		expect(result).toEqual({
 			content: [{ type: "text", text: "string error" }],
 			isError: true,
@@ -178,13 +178,131 @@ describe("defineApp", () => {
 	});
 
 	test("co-located fallback resolves app.html next to tool", async () => {
-		// When no htmlDir is passed, defineApp falls back to join(import.meta.dir, "app.html").
-		// Since import.meta.dir for the test module is src/, and there's no app.html there,
-		// this should fail gracefully (same as "missing HTML" test).
 		defineApp(base).register({} as never);
 		const result = await capturedResourceHandler?.();
-		// The co-located fallback tries import.meta.dir/app.html which doesn't exist
 		expect(result?.contents[0].mimeType).toBe("text/plain");
 		expect(result?.contents[0].text).toMatch(/Error loading UI:/);
+	});
+
+	test("registers exactly one tool", () => {
+		defineApp(base).register({} as never);
+		expect(capturedTools).toHaveLength(1);
+	});
+});
+
+describe("defineApp — multi-tool", () => {
+	const multiDef = {
+		name: "kanban",
+		title: "Kanban Board",
+		tools: [
+			{
+				name: "add_task",
+				description: "Add a task",
+				handler: async () => "added",
+			},
+			{
+				name: "move_task",
+				description: "Move a task",
+				handler: async () => "moved",
+			},
+			{
+				name: "delete_task",
+				description: "Delete a task",
+				handler: async () => "deleted",
+			},
+		],
+	};
+
+	test("returns NanoApp with app name", () => {
+		expect(defineApp(multiDef).name).toBe("kanban");
+	});
+
+	test("registers all tools", () => {
+		defineApp(multiDef).register({} as never);
+		expect(capturedTools).toHaveLength(3);
+	});
+
+	test("prefixes tool names with app name", () => {
+		defineApp(multiDef).register({} as never);
+		expect(capturedTools.map((t) => t.name)).toEqual([
+			"kanban_add_task",
+			"kanban_move_task",
+			"kanban_delete_task",
+		]);
+	});
+
+	test("all tools share the same resource URI", () => {
+		defineApp(multiDef).register({} as never);
+		for (const tool of capturedTools) {
+			const meta = tool.options._meta as { ui: { resourceUri: string } };
+			expect(meta.ui.resourceUri).toBe("ui://kanban/app.html");
+		}
+	});
+
+	test("registers resource once", () => {
+		defineApp(multiDef).register({} as never);
+		expect(capturedResourceUri).toBe("ui://kanban/app.html");
+	});
+
+	test("sets title from app title and tool description", () => {
+		defineApp(multiDef).register({} as never);
+		expect(capturedTools[0].options.title).toBe("Kanban Board: Add a task");
+		expect(capturedTools[1].options.title).toBe("Kanban Board: Move a task");
+		expect(capturedTools[2].options.title).toBe("Kanban Board: Delete a task");
+	});
+
+	test("each tool handler works independently", async () => {
+		defineApp(multiDef).register({} as never);
+		const results = await Promise.all(capturedTools.map((t) => t.handler({})));
+		expect(results.map((r) => r.content)).toEqual([
+			[{ type: "text", text: "added" }],
+			[{ type: "text", text: "moved" }],
+			[{ type: "text", text: "deleted" }],
+		]);
+	});
+
+	test("tool error handling works for multi-tool", async () => {
+		defineApp({
+			name: "multi",
+			title: "Multi",
+			tools: [
+				{
+					name: "fail",
+					description: "Fails",
+					handler: async () => {
+						throw new Error("multi-boom");
+					},
+				},
+			],
+		}).register({} as never);
+		const result = await capturedTools[0].handler({});
+		expect(result).toEqual({
+			content: [{ type: "text", text: "multi-boom" }],
+			isError: true,
+		});
+	});
+
+	test("defaults inputSchema to empty object per tool", () => {
+		defineApp(multiDef).register({} as never);
+		for (const tool of capturedTools) {
+			expect(tool.options.inputSchema).toEqual({});
+		}
+	});
+
+	test("passes custom inputSchema per tool", () => {
+		const schema = { foo: "bar" };
+		defineApp({
+			name: "app",
+			title: "App",
+			tools: [
+				{
+					name: "t",
+					description: "d",
+					inputSchema: schema,
+					handler: async () => "ok",
+				},
+			],
+		}).register({} as never);
+		expect(capturedTools[0].options.inputSchema).toEqual(schema);
 	});
 });

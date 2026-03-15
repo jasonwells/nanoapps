@@ -1,0 +1,276 @@
+/* ===== tokens ===== */
+:root {
+	--bg: #0a0a10;
+	--surface: #111119;
+	--border: #1e1e2a;
+	--text: #d4cfc0;
+	--text-dim: #5a5660;
+	--accent: #c8c0b0;
+	--green: #4ade80;
+	--vermillion: #c94030;
+
+	--font-display:
+		"Instrument Serif", "Palatino Linotype", "Book Antiqua", serif;
+	--font-mono: "DM Mono", "SF Mono", "Fira Code", monospace;
+
+	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* ===== light theme ===== */
+[data-theme="light"] {
+	--bg: #f4f2ec;
+	--surface: #ffffff;
+	--border: #d5d0c5;
+	--text: #1a1816;
+	--text-dim: #78736a;
+	--accent: #3a3530;
+	--green: #22a855;
+	--vermillion: #b83528;
+}
+
+/* ===== reset ===== */
+*,
+*::before,
+*::after {
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+}
+
+/* ===== grain ===== */
+.grain {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+	opacity: 0.03;
+	background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+	background-size: 150px 150px;
+}
+
+/* ===== body ===== */
+body {
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--font-mono);
+	display: flex;
+	align-items: flex-start;
+	justify-content: center;
+	min-height: 100vh;
+	padding: 2rem 1rem;
+}
+
+/* ===== app container ===== */
+#app {
+	text-align: center;
+	max-width: 720px;
+	width: 100%;
+	animation: fade-up 0.8s var(--ease-out-expo) both;
+}
+
+@keyframes fade-up {
+	from {
+		opacity: 0;
+		translate: 0 20px;
+	}
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+/* ===== signal badge ===== */
+.signal-badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.25rem 0.7rem;
+	border: 1px solid var(--border);
+	border-radius: 100px;
+	font-size: 0.6rem;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+	margin-bottom: 1.5rem;
+}
+.signal-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 50%;
+	background: var(--text-dim);
+	transition:
+		background 0.4s,
+		box-shadow 0.4s;
+}
+.signal-badge.connected .signal-dot {
+	background: var(--green);
+	box-shadow: 0 0 6px rgba(74, 222, 128, 0.6);
+}
+.signal-badge.connected .signal-label {
+	color: var(--text);
+}
+
+/* ===== title ===== */
+.title {
+	font-family: var(--font-display);
+	font-size: 2.8rem;
+	font-weight: 400;
+	line-height: 1;
+	color: var(--text);
+	letter-spacing: -0.01em;
+}
+.subtitle {
+	font-size: 0.6rem;
+	font-weight: 300;
+	letter-spacing: 0.18em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+	margin-top: 0.4rem;
+}
+
+/* ===== add form ===== */
+.add-form {
+	display: flex;
+	gap: 0.5rem;
+	margin-top: 1.5rem;
+	justify-content: center;
+}
+.add-form input {
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 0.5rem 0.8rem;
+	font-family: var(--font-mono);
+	font-size: 0.7rem;
+	color: var(--text);
+	outline: none;
+	width: 240px;
+	transition: border-color 0.3s;
+}
+.add-form input:focus {
+	border-color: var(--accent);
+}
+.add-form input::placeholder {
+	color: var(--text-dim);
+}
+.add-form button {
+	background: transparent;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 0.5rem 1rem;
+	font-family: var(--font-mono);
+	font-size: 0.62rem;
+	font-weight: 500;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		border-color 0.3s,
+		color 0.3s;
+}
+.add-form button:hover {
+	border-color: var(--accent);
+	color: var(--text);
+}
+
+/* ===== board ===== */
+.board {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 0.75rem;
+	margin-top: 1.5rem;
+	text-align: left;
+}
+.column {
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	padding: 0.75rem;
+	min-height: 200px;
+}
+.column-title {
+	font-size: 0.6rem;
+	font-weight: 500;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+	margin-bottom: 0.75rem;
+	padding-bottom: 0.5rem;
+	border-bottom: 1px solid var(--border);
+}
+
+/* ===== task cards ===== */
+.task-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+}
+.task-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+	padding: 0.5rem 0.6rem;
+	background: var(--bg);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	animation: card-in 0.3s var(--ease-out-expo) both;
+}
+@keyframes card-in {
+	from {
+		opacity: 0;
+		translate: 0 8px;
+	}
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+.task-title {
+	font-size: 0.7rem;
+	color: var(--text);
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.task-actions {
+	display: flex;
+	gap: 0.2rem;
+	flex-shrink: 0;
+}
+.task-btn {
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	width: 22px;
+	height: 22px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 0.7rem;
+	color: var(--text-dim);
+	cursor: pointer;
+	transition:
+		border-color 0.2s,
+		color 0.2s;
+}
+.task-btn:hover {
+	border-color: var(--border);
+	color: var(--text);
+}
+.task-btn-delete:hover {
+	border-color: var(--vermillion);
+	color: var(--vermillion);
+}
+
+/* ===== message ===== */
+.message {
+	font-size: 0.7rem;
+	font-weight: 400;
+	color: var(--text-dim);
+	margin-top: 1.5rem;
+	letter-spacing: 0.04em;
+	min-height: 1.4em;
+}
