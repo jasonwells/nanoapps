@@ -19,9 +19,9 @@ export async function buildApps(options: BuildOptions): Promise<void> {
 	const entries = await readdir(appsDir, { withFileTypes: true });
 	const appDirs = entries.filter((e) => e.isDirectory());
 
-	for (const dir of appDirs) {
-		await buildApp(appsDir, outDir, dir.name, standalone);
-	}
+	await Promise.all(
+		appDirs.map((dir) => buildApp(appsDir, outDir, dir.name, standalone)),
+	);
 }
 
 async function buildApp(

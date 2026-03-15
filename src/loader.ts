@@ -24,67 +24,66 @@ export async function collectApps(
 
 	const entries = await readdir(appsDir, { withFileTypes: true });
 	const appDirs = entries.filter((e) => e.isDirectory());
-	const fns: RegisterFn[] = [];
 
-	for (const dir of appDirs) {
-		const dirPath = join(appsDir, dir.name);
+	const results = await Promise.all(
+		appDirs.map(async (dir) => {
+			const dirPath = join(appsDir, dir.name);
 
-		// Try tool.js first (pre-built), then tool.ts (source)
-		let mod: Record<string, unknown>;
-		try {
-			mod = await import(join(dirPath, "tool.js"));
-		} catch {
+			// Try tool.js first (pre-built), then tool.ts (source)
+			let mod: Record<string, unknown>;
 			try {
-				mod = await import(join(dirPath, "tool.ts"));
-			} catch (err) {
-				console.error(`  failed to load app: ${dir.name}`, err);
-				continue;
-			}
-		}
-
-		// Check for co-located app.html first
-		let htmlDir: string | false | undefined;
-		try {
-			await access(join(dirPath, "app.html"));
-			htmlDir = dirPath;
-		} catch {
-			// No co-located HTML — check distDir fallback
-			if (distDir) {
+				mod = await import(join(dirPath, "tool.js"));
+			} catch {
 				try {
-					await access(join(distDir, dir.name, "app.html"));
-					htmlDir = join(distDir, dir.name);
-				} catch {
-					// no HTML anywhere — tool-only app
+					mod = await import(join(dirPath, "tool.ts"));
+				} catch (err) {
+					console.error(`  failed to load app: ${dir.name}`, err);
+					return null;
+				}
+			}
+
+			// Check for co-located app.html first
+			let htmlDir: string | false | undefined;
+			try {
+				await access(join(dirPath, "app.html"));
+				htmlDir = dirPath;
+			} catch {
+				// No co-located HTML — check distDir fallback
+				if (distDir) {
+					try {
+						await access(join(distDir, dir.name, "app.html"));
+						htmlDir = join(distDir, dir.name);
+					} catch {
+						// no HTML anywhere — tool-only app
+						htmlDir = false;
+					}
+				} else {
 					htmlDir = false;
 				}
-			} else {
-				htmlDir = false;
 			}
-		}
 
-		// defineApp() default export
-		const def = mod.default as
-			| { register?: RegisterFn; name?: string }
-			| undefined;
-		if (def?.register) {
-			const originalRegister = def.register as (
-				server: Parameters<RegisterFn>[0],
-				htmlDir?: string | false,
-			) => void;
-			fns.push(
-				htmlDir !== false
-					? (server) => originalRegister(server, htmlDir as string)
-					: (server) => originalRegister(server, false),
-			);
-			console.log(`  loaded app: ${def.name ?? dir.name}`);
+			// defineApp() default export
+			const def = mod.default as
+				| { register?: RegisterFn; name?: string }
+				| undefined;
+			if (def?.register) {
+				const originalRegister = def.register as (
+					server: Parameters<RegisterFn>[0],
+					htmlDir?: string | false,
+				) => void;
+				console.log(`  loaded app: ${def.name ?? dir.name}`);
+				return ((server: Parameters<RegisterFn>[0]) =>
+					originalRegister(server, htmlDir)) as RegisterFn;
+			}
 			// legacy register() export
-		} else if (typeof mod.register === "function") {
-			fns.push(mod.register as RegisterFn);
-			console.log(`  loaded app: ${dir.name}`);
-		} else {
+			if (typeof mod.register === "function") {
+				console.log(`  loaded app: ${dir.name}`);
+				return mod.register as RegisterFn;
+			}
 			console.warn(`  app ${dir.name} has no register or default export`);
-		}
-	}
+			return null;
+		}),
+	);
 
-	return fns;
+	return results.filter((fn): fn is RegisterFn => fn !== null);
 }

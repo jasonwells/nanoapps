@@ -96,9 +96,11 @@ export function createMcpHandler(options: McpHandlerOptions) {
 			});
 		}
 
-		// GET/DELETE with an unknown session → 404
-		if (request.method !== "POST") {
-			console.log(`  mcp ← ${request.method} [session not found]`);
+		// Unknown session ID → 404 (GET/DELETE or POST with stale session)
+		if (request.method !== "POST" || sessionId) {
+			console.log(
+				`  mcp ← ${request.method} [session not found: ${sessionId?.slice(0, 8)}]`,
+			);
 			return Response.json(
 				{
 					jsonrpc: "2.0",
@@ -112,7 +114,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		// Parse body to determine stateful vs stateless
 		const body = await request.json();
 		const isInitialize = body?.method === "initialize";
-		const stateful = isInitialize || !!sessionId;
+		const stateful = isInitialize;
 		console.log(
 			`  mcp ← ${describeRequest(body)} [${stateful ? "stateful" : "stateless"}]`,
 		);
@@ -143,6 +145,9 @@ export function createMcpHandler(options: McpHandlerOptions) {
 				server,
 				timer: setTimeout(() => evict(newSessionId), ttl),
 			});
+		} else {
+			// Stateless — clean up transport immediately
+			transport.close();
 		}
 
 		return response;
