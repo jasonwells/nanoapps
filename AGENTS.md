@@ -8,8 +8,11 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 - The loader (`src/loader.ts`) auto-discovers apps at startup — no manual registration needed
 - UIs are built into single HTML files using Bun's HTML bundler, then served as MCP resources
 - The server exposes a single `/mcp` endpoint supporting both stateful (session) and stateless MCP connections
-- `src/mcp.ts` encapsulates all session/transport management via `createMcpHandler()`
+- `src/mcp.ts` encapsulates all session/transport management via `createMcpHandler()` — framework-agnostic (`Request` → `Response`)
+- `src/hono.ts` provides `mcpHandler()`, a thin Hono adapter over `createMcpHandler()`
 - `src/define-app.ts` provides `defineApp()` which handles all MCP registration boilerplate
+- `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, and types
+- Package subpath `nanoapps/hono` exports the Hono adapter
 
 ## Commands
 
@@ -29,9 +32,10 @@ bun run fix              # Lint + autofix (Biome)
 - Use Bun APIs where available (`Bun.file`, `Bun.build`, `Bun.spawn`, etc.)
 - TypeScript strict mode — no `any` unless unavoidable
 - Each app's `tool.ts` default-exports a `defineApp()` call
-- Shared types (e.g. `RegisterFn`) are exported from `src/define-app.ts`
+- Shared types (e.g. `RegisterFn`, `McpHandlerOptions`) are exported from `src/index.ts`
 - Resource URIs follow the pattern `ui://<app-name>/app.html`
 - Client-side code uses `@modelcontextprotocol/ext-apps` `App` class for host communication
+- Framework adapters go in their own file (e.g. `src/hono.ts`) and are exposed as package subpath exports
 
 ## Adding a New App
 

@@ -68,6 +68,64 @@ docker build -t nanoapps .
 docker run -p 3000:3000 nanoapps
 ```
 
+## Using as a package
+
+Nanoapps can be used as a library in your own project. The core handler is framework-agnostic (standard `Request` / `Response`), with a Hono adapter available as a subpath export.
+
+### Install
+
+```bash
+bun add nanoapps
+```
+
+### Define an app
+
+```ts
+import { defineApp } from "nanoapps";
+import { z } from "zod";
+
+const myApp = defineApp({
+  name: "greet",
+  title: "Greeter",
+  description: "Greets someone by name.",
+  inputSchema: { name: z.string() },
+  handler: async (args) => `Hello, ${args.name}!`,
+});
+```
+
+### Mount with Hono
+
+```ts
+import { Hono } from "hono";
+import { mcpHandler } from "nanoapps/hono";
+
+const app = new Hono();
+
+app.all("/mcp", mcpHandler({
+  name: "my-server",
+  version: "1.0.0",
+  registrations: [myApp.register],
+}));
+
+export default { port: 3000, fetch: app.fetch };
+```
+
+### Mount with any framework
+
+The core `createMcpHandler` returns a `(request: Request) => Promise<Response>` function that works with any framework that supports the Web Standard Request/Response API.
+
+```ts
+import { createMcpHandler } from "nanoapps";
+
+const handler = createMcpHandler({
+  name: "my-server",
+  version: "1.0.0",
+  registrations: [myApp.register],
+});
+
+Bun.serve({ port: 3000, fetch: handler });
+```
+
 ## Testing
 
 ```bash
