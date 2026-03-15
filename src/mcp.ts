@@ -3,7 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import type { Context } from "hono";
 import type { RegisterFn } from "./define-app.ts";
 
-interface McpHandlerOptions {
+export interface McpHandlerOptions {
 	name: string;
 	version: string;
 	registrations: RegisterFn[];
