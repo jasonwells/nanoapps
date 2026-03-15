@@ -29,7 +29,8 @@ bun run fix              # Lint + autofix (Biome)
 
 ## Code Conventions
 
-- Use Bun APIs where available (`Bun.file`, `Bun.build`, `Bun.spawn`, etc.)
+- Use Node-compatible APIs in library code (`node:fs/promises`, `node:path`, etc.) for runtime portability
+- Bun APIs (`Bun.file`, `Bun.build`, `Bun.spawn`, etc.) are fine in `src/server.ts`, scripts, and tests
 - TypeScript strict mode — no `any` unless unavoidable
 - Each app's `tool.ts` default-exports a `defineApp()` call
 - Shared types (e.g. `RegisterFn`, `McpHandlerOptions`) are exported from `src/index.ts`
@@ -64,6 +65,7 @@ See [docs/theming.md](docs/theming.md) for adding light/dark theme support to ap
 
 ## Gotchas
 
+- **Runtime portability**: All library exports (`src/index.ts`, `src/hono.ts`) must stay runtime-agnostic — no `Bun.*` APIs. Use `node:fs/promises`, `node:path`, etc. Bun-specific APIs are fine in `src/server.ts`, scripts, and tests.
 - **inputSchema must be Zod**: `defineApp({ inputSchema })` is typed as `ZodRawShape` — pass a Zod raw shape (e.g. `{ action: z.enum(["a","b"]) }`), not a JSON Schema object. The MCP SDK calls `.safeParseAsync()` on it. Omitting `inputSchema` (default `{}`) is fine for tools with no params. Import `z` from `"zod"`.
 - **idleTimeout: 0**: Set in server.ts to prevent Bun from killing long-lived MCP SSE streams
 - **Session TTL**: Stateful sessions expire after 30 minutes of inactivity (configurable via `sessionTtlMs` in `createMcpHandler`)
