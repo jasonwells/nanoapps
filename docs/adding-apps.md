@@ -41,6 +41,15 @@ export default defineApp({
 });
 ```
 
+Handlers receive a second `context` argument with auth and session info (see [Authentication](#authentication) below):
+
+```ts
+handler: async (args, context) => {
+  const userId = context.authInfo?.clientId;
+  return userId ? `Hello, user ${userId}!` : "Hello, anonymous!";
+},
+```
+
 ### Multi-tool with UI
 
 Multiple tools sharing one UI resource. Pass a `tools` array instead of `description`/`handler`. Each tool name is auto-prefixed with the app name (e.g. `"kanban"` + `"add_task"` → `"kanban_add_task"`). See `src/apps/kanban/` for a working example.
@@ -59,3 +68,32 @@ export default defineApp({
   handler: async () => crypto.randomUUID(),
 });
 ```
+
+## Authentication
+
+Tool handlers receive a `context` object as their second argument. When the server is configured with a `resolveAuth` callback, `context.authInfo` contains the resolved identity.
+
+```ts
+import { defineApp } from "../../define-app.ts";
+
+export default defineApp({
+  name: "my-notes",
+  title: "My Notes",
+  description: "List notes for the current user.",
+  handler: async (args, context) => {
+    const userId = context.authInfo?.clientId;
+    if (!userId) return "Not authenticated";
+    const notes = await db.notes.findByUser(userId);
+    return JSON.stringify(notes);
+  },
+});
+```
+
+The `context` object:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `authInfo` | `AuthInfo \| undefined` | Auth info from `resolveAuth` — includes `token`, `clientId`, `scopes`, and optional `extra` data |
+| `sessionId` | `string \| undefined` | MCP session ID (stateful connections only) |
+
+See the [README](../README.md#authentication) for how to configure `resolveAuth` on the server.

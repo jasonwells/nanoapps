@@ -1,4 +1,5 @@
-export type { RegisterFn, ToolDefinition } from "./define-app.ts";
+export type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
+export type { RegisterFn, ToolContext, ToolDefinition } from "./define-app.ts";
 export { defineApp } from "./define-app.ts";
 export type { CollectAppsOptions } from "./loader.ts";
 export { collectApps } from "./loader.ts";

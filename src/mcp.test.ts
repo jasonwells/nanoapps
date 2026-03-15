@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import type { RegisterFn } from "./define-app.ts";
+import type { RegisterFn, ToolContext } from "./define-app.ts";
 import { defineApp } from "./define-app.ts";
 import { createMcpHandler } from "./mcp.ts";
 
@@ -300,5 +300,164 @@ describe("createMcpHandler — session TTL", () => {
 			}),
 		);
 		expect(res.status).toBe(404);
+	});
+});
+
+describe("createMcpHandler — resolveAuth", () => {
+	test("auth info flows through to tool handler (stateless)", async () => {
+		let capturedContext: ToolContext | undefined;
+		const authApp = defineApp({
+			name: "auth-test",
+			title: "Auth Test",
+			description: "Captures auth context",
+			handler: async (_args, context) => {
+				capturedContext = context;
+				return "ok";
+			},
+		});
+
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [authApp.register],
+			resolveAuth: async (req) => {
+				const token = req.headers.get("authorization") ?? "";
+				return {
+					token,
+					clientId: "user-42",
+					scopes: ["read", "write"],
+				};
+			},
+		});
+
+		await mcpRequest(handler, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name: "auth-test", arguments: {} },
+		});
+
+		expect(capturedContext?.authInfo).toBeDefined();
+		expect(capturedContext?.authInfo?.clientId).toBe("user-42");
+		expect(capturedContext?.authInfo?.scopes).toEqual(["read", "write"]);
+	});
+
+	test("no resolveAuth results in undefined authInfo", async () => {
+		let capturedContext: ToolContext | undefined;
+		const authApp = defineApp({
+			name: "no-auth",
+			title: "No Auth",
+			description: "No auth",
+			handler: async (_args, context) => {
+				capturedContext = context;
+				return "ok";
+			},
+		});
+
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [authApp.register],
+		});
+
+		await mcpRequest(handler, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name: "no-auth", arguments: {} },
+		});
+
+		expect(capturedContext?.authInfo).toBeUndefined();
+	});
+
+	test("auth info flows through on stateful session requests", async () => {
+		let capturedContext: ToolContext | undefined;
+		const authApp = defineApp({
+			name: "auth-stateful",
+			title: "Auth Stateful",
+			description: "Auth in session",
+			handler: async (_args, context) => {
+				capturedContext = context;
+				return "ok";
+			},
+		});
+
+		let callCount = 0;
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [authApp.register],
+			resolveAuth: async () => {
+				callCount++;
+				return { token: "t", clientId: `call-${callCount}`, scopes: [] };
+			},
+		});
+
+		// Initialize session
+		const initRes = await mcpRequest(handler, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "initialize",
+			params: {
+				protocolVersion: "2025-03-26",
+				capabilities: {},
+				clientInfo: { name: "test", version: "1.0.0" },
+			},
+		});
+		const sessionId = initRes.headers.get("mcp-session-id") ?? "";
+
+		// Call tool on existing session
+		await handler(
+			new Request("http://localhost/mcp", {
+				method: "POST",
+				headers: { ...MCP_HEADERS, "mcp-session-id": sessionId },
+				body: JSON.stringify({
+					jsonrpc: "2.0",
+					id: 2,
+					method: "tools/call",
+					params: { name: "auth-stateful", arguments: {} },
+				}),
+			}),
+		);
+
+		expect(capturedContext?.authInfo?.clientId).toBe("call-2");
+		expect(callCount).toBe(2);
+	});
+
+	test("resolveAuth extra data is available in handler", async () => {
+		let capturedContext: ToolContext | undefined;
+		const authApp = defineApp({
+			name: "auth-extra",
+			title: "Auth Extra",
+			description: "Auth with extra data",
+			handler: async (_args, context) => {
+				capturedContext = context;
+				return "ok";
+			},
+		});
+
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [authApp.register],
+			resolveAuth: async () => ({
+				token: "jwt-xyz",
+				clientId: "user-1",
+				scopes: [],
+				extra: { email: "user@example.com", role: "admin" },
+			}),
+		});
+
+		await mcpRequest(handler, {
+			jsonrpc: "2.0",
+			id: 1,
+			method: "tools/call",
+			params: { name: "auth-extra", arguments: {} },
+		});
+
+		expect(capturedContext?.authInfo?.extra).toEqual({
+			email: "user@example.com",
+			role: "admin",
+		});
 	});
 });

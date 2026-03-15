@@ -9,3 +9,5 @@ See @docs/curl-testing.md for manual testing with curl.
 See @docs/adding-apps.md for creating new apps (single-tool, multi-tool, tool-only).
 
 See @docs/theming.md for adding light/dark theme support to app UIs.
+
+Auth context: `resolveAuth` on `McpHandlerOptions` → `context.authInfo` in handlers. See README "Authentication" section and @docs/adding-apps.md.

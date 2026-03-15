@@ -1,3 +1,4 @@
+import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { RegisterFn } from "./define-app.ts";
@@ -8,6 +9,13 @@ export interface McpHandlerOptions {
 	registrations: RegisterFn[];
 	/** Session idle timeout in ms. Default: 30 minutes. */
 	sessionTtlMs?: number;
+	/**
+	 * Extract auth info from an incoming request. Called once per request.
+	 * Only read headers — do not consume the request body.
+	 */
+	resolveAuth?: (
+		request: Request,
+	) => AuthInfo | undefined | Promise<AuthInfo | undefined>;
 }
 
 interface Session {
@@ -69,6 +77,9 @@ export function createMcpHandler(options: McpHandlerOptions) {
 
 	return async (request: Request) => {
 		const sessionId = request.headers.get("mcp-session-id");
+		const authInfo = options.resolveAuth
+			? await options.resolveAuth(request)
+			: undefined;
 
 		// Existing session
 		const existing = sessionId ? sessions.get(sessionId) : undefined;
@@ -81,6 +92,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
 			}
 			return existing.transport.handleRequest(request, {
 				parsedBody: body,
+				authInfo,
 			});
 		}
 
@@ -121,6 +133,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		await server.connect(transport);
 		const response = await transport.handleRequest(request, {
 			parsedBody: body,
+			authInfo,
 		});
 
 		const newSessionId = transport.sessionId;

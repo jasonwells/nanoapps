@@ -5,12 +5,20 @@ import {
 	registerAppResource,
 	registerAppTool,
 } from "@modelcontextprotocol/ext-apps/server";
+import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { z } from "zod";
 
 type ToolContent = { type: string; text?: string; [key: string]: unknown };
+
+export interface ToolContext {
+	authInfo?: AuthInfo;
+	sessionId?: string;
+}
+
 type ToolHandler = (
 	args: Record<string, unknown>,
+	context: ToolContext,
 ) => Promise<string | ToolContent[]>;
 
 /** A Zod raw shape — an object whose values are Zod types (e.g. `{ name: z.string() }`). */
@@ -59,9 +67,16 @@ function isMultiTool(def: AppDefinition): def is MultiToolDefinition {
 }
 
 function wrapHandler(toolName: string, handler: ToolHandler) {
-	return async (args: Record<string, unknown>) => {
+	return async (
+		args: Record<string, unknown>,
+		extra: { authInfo?: AuthInfo; sessionId?: string } = {},
+	) => {
 		try {
-			const result = await handler(args);
+			const context: ToolContext = {
+				authInfo: extra.authInfo,
+				sessionId: extra.sessionId,
+			};
+			const result = await handler(args, context);
 			const content =
 				typeof result === "string"
 					? [{ type: "text" as const, text: result }]
