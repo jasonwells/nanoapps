@@ -7,53 +7,57 @@
  ╚═╝  ╚═══╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝     ╚══════╝
 ```
 
-An MCP Apps server built with [Bun](https://bun.sh) and [Hono](https://hono.dev). Each "nanoapp" is a self-contained MCP tool with an interactive HTML UI that renders inline in MCP-compatible clients.
+Build [MCP Apps](https://modelcontextprotocol.io/specification/2025-03-26/draft/features/apps) servers with self-contained tools and interactive HTML UIs that render inline in MCP-compatible clients. Define your tools with `defineApp()`, build them with the CLI, and serve them on a single `/mcp` endpoint supporting both stateful and stateless connections.
 
-## Quick start
+## Install
 
 ```bash
-mise install              # install Bun 1.3.10
-bun install               # install dependencies
-bun run build:apps        # build app UIs into single HTML files
-bun run dev               # start dev server with watch mode
+bun add nanoapps zod
 ```
 
-The server starts at `http://localhost:3000`. Connect any MCP client to `http://localhost:3000/mcp`.
+`zod` is a required peer dependency (used for `inputSchema` definitions). If your apps include a UI, you'll also need the MCP Apps client SDK for host communication (theme, messaging, etc.):
 
-## How it works
+```bash
+bun add @modelcontextprotocol/ext-apps
+```
 
-Each nanoapp lives in `src/apps/<name>/` with up to two parts:
+If you're using the Hono adapter (`nanoapps/hono`), install Hono as well:
 
-- **`tool.ts`** — server-side logic using `defineApp()`, which registers the MCP tool (and optionally its UI resource)
-- **`ui/`** *(optional)* — HTML, TypeScript, and CSS bundled into a single self-contained HTML file by Bun
+```bash
+bun add hono
+```
 
-The server supports both **stateful** (session-based) and **stateless** (per-request) MCP connections on a single `/mcp` endpoint.
+## Define an app
 
-## Adding a new app
+Each app is a `tool.ts` file that default-exports a `defineApp()` call. There are three app types:
+
+### Single tool with UI
+
+The simplest app — one tool backed by one UI.
 
 ```ts
-// src/apps/my-app/tool.ts
-import { defineApp } from "../../define-app.ts";
+// src/apps/greet/tool.ts
+import { defineApp } from "nanoapps";
+import { z } from "zod";
 
 export default defineApp({
-  name: "my-app",
-  title: "My App",
-  description: "What the tool does.",
-  handler: async (args) => {
-    return "text response";
-  },
+  name: "greet",
+  title: "Greeter",
+  description: "Greets someone by name.",
+  inputSchema: { name: z.string() },
+  handler: async (args) => `Hello, ${args.name}!`,
 });
 ```
 
-Add a `ui/` folder with `index.html`, `app.ts`, and `styles.css` for an interactive UI, then run `bun run build:apps`.
+Add a `ui/` folder alongside `tool.ts` with `index.html`, `app.ts`, and `styles.css` for an interactive UI. UI code uses [`@modelcontextprotocol/ext-apps`](https://www.npmjs.com/package/@modelcontextprotocol/ext-apps) to communicate with the MCP host — see `src/apps/hello/ui/` for a working example.
 
-### Tool-only apps
+### Tool-only (no UI)
 
-Apps don't need a UI. Just omit the `ui/` directory — the tool registers without a resource:
+Omit the `ui/` directory — the tool registers without a resource:
 
 ```ts
 // src/apps/guid/tool.ts
-import { defineApp } from "../../define-app.ts";
+import { defineApp } from "nanoapps";
 
 export default defineApp({
   name: "guid",
@@ -63,13 +67,13 @@ export default defineApp({
 });
 ```
 
-### Multi-tool apps
+### Multi-tool
 
-Multiple tools can share a single UI by passing a `tools` array. Each tool name is auto-prefixed with the app name:
+Multiple tools sharing a single UI resource. Pass a `tools` array instead of `description`/`handler`. Each tool name is auto-prefixed with the app name:
 
 ```ts
 // src/apps/kanban/tool.ts
-import { defineApp } from "../../define-app.ts";
+import { defineApp } from "nanoapps";
 import { z } from "zod";
 
 export default defineApp({
@@ -94,96 +98,9 @@ export default defineApp({
 
 Multi-tool apps work with or without a UI. See `src/apps/kanban/` for a full working example.
 
-## Scripts
+## Build
 
-| Command | Description |
-|---------|-------------|
-| `bun run dev` | Build watcher + dev server |
-| `bun run build:apps` | Build all apps (tools + UIs) into dist/ |
-| `bun run start` | Production server |
-| `bun test` | Run tests |
-| `bun run check` | Lint with Biome |
-| `bun run fix` | Lint + autofix with Biome |
-| `bun run inspector` | Launch MCP protocol inspector |
-| `bun run docker:build` | Build Docker image |
-| `bun run docker:run` | Run Docker container on port 3000 |
-
-## Docker
-
-```bash
-docker build -t nanoapps .
-docker run -p 3000:3000 nanoapps
-```
-
-## Using as a package
-
-Nanoapps can be used as a library in your own project. The core handler is framework-agnostic (standard `Request` / `Response`), with a Hono adapter available as a subpath export.
-
-### Install
-
-```bash
-bun add nanoapps
-```
-
-### Define an app
-
-```ts
-import { defineApp } from "nanoapps";
-import { z } from "zod";
-
-const myApp = defineApp({
-  name: "greet",
-  title: "Greeter",
-  description: "Greets someone by name.",
-  inputSchema: { name: z.string() },
-  handler: async (args) => `Hello, ${args.name}!`,
-});
-```
-
-### Tool-only apps
-
-```ts
-import { defineApp } from "nanoapps";
-
-const guid = defineApp({
-  name: "guid",
-  title: "GUID Generator",
-  description: "Generate a random GUID/UUID v4.",
-  handler: async () => crypto.randomUUID(),
-});
-// No UI resource — just a tool
-```
-
-### Multi-tool apps
-
-```ts
-import { defineApp } from "nanoapps";
-import { z } from "zod";
-
-const kanban = defineApp({
-  name: "kanban",
-  title: "Kanban Board",
-  tools: [
-    {
-      name: "list_tasks",
-      description: "List all tasks",
-      handler: async () => JSON.stringify({ board: {} }),
-    },
-    {
-      name: "add_task",
-      description: "Add a task",
-      inputSchema: { title: z.string() },
-      handler: async (args) => JSON.stringify({ added: args.title }),
-    },
-  ],
-});
-// Registers tools: kanban_list_tasks, kanban_add_task
-// Both share a single UI resource: ui://kanban/app.html
-```
-
-### Build apps
-
-Build tool.ts and UI into self-contained dist directories:
+Build `tool.ts` files and UIs into self-contained dist directories:
 
 ```bash
 bunx nanoapps build                       # defaults: src/apps → dist
@@ -210,6 +127,8 @@ const handle = await watchApps({ appsDir: "src/apps", outDir: "dist" });
 // handle.close() to stop
 ```
 
+## Serve
+
 ### Run without a server file
 
 Serve your built apps directly from the CLI — no server code needed:
@@ -221,23 +140,6 @@ bunx nanoapps run --port 8080             # custom port
 ```
 
 This starts a server with `/mcp` and `/health` endpoints. The apps directory can also be set via `NANOAPPS_DIR` or `PORT` environment variables.
-
-### Auto-discover apps with `collectApps`
-
-Load all apps from a directory (pre-built or source):
-
-```ts
-import { collectApps } from "nanoapps";
-
-// Load pre-built apps from dist/ (tool.js + app.html co-located)
-const registrations = await collectApps("./dist");
-
-// Load source tools from src/apps/ with built HTML from dist/
-const registrations = await collectApps({
-  appsDir: "./src/apps",
-  distDir: "./dist",
-});
-```
 
 ### Mount with Hono
 
@@ -259,7 +161,7 @@ export default { port: 3000, fetch: app.fetch };
 
 ### Mount with any framework
 
-The core `createMcpHandler` returns a `(request: Request) => Promise<Response>` function that works with any framework that supports the Web Standard Request/Response API.
+The core `createMcpHandler` returns a `(request: Request) => Promise<Response>` function that works with any framework supporting the Web Standard Request/Response API.
 
 ```ts
 import { createMcpHandler, collectApps } from "nanoapps";
@@ -273,7 +175,56 @@ const handler = createMcpHandler({
 Bun.serve({ port: 3000, fetch: handler });
 ```
 
-## Testing
+### Auto-discover apps with `collectApps`
+
+Load all apps from a directory (pre-built or source):
+
+```ts
+import { collectApps } from "nanoapps";
+
+// Load pre-built apps from dist/ (tool.js + app.html co-located)
+const registrations = await collectApps("./dist");
+
+// Load source tools from src/apps/ with built HTML from dist/
+const registrations = await collectApps({
+  appsDir: "./src/apps",
+  distDir: "./dist",
+});
+```
+
+## Contributing
+
+### Quick start
+
+```bash
+mise install              # install Bun 1.3.10
+bun install               # install dependencies
+bun run build:apps        # build app UIs into single HTML files
+bun run dev               # start dev server with watch mode
+```
+
+The server starts at `http://localhost:3000`. Connect any MCP client to `http://localhost:3000/mcp`.
+
+### Scripts
+
+| Command | Description |
+|---------|-------------|
+| `bun run dev` | Build watcher + dev server |
+| `bun run build:apps` | Build all apps (tools + UIs) into dist/ |
+| `bun run start` | Production server |
+| `bun test` | Run tests |
+| `bun run check` | Lint with Biome |
+| `bun run fix` | Lint + autofix with Biome |
+| `bun run inspector` | Launch MCP protocol inspector |
+
+### Docker
+
+```bash
+docker build -t nanoapps .
+docker run -p 3000:3000 nanoapps
+```
+
+### Testing
 
 ```bash
 bun test

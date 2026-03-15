@@ -1,5 +1,19 @@
 # Adding Apps
 
+## Dependencies
+
+`defineApp()` and `inputSchema` require `nanoapps` and `zod`:
+
+```bash
+bun add nanoapps zod
+```
+
+Apps with a UI also need the MCP Apps client SDK for host communication (theme, messaging, etc.):
+
+```bash
+bun add @modelcontextprotocol/ext-apps
+```
+
 ## Steps
 
 1. Create `src/apps/<name>/tool.ts` using `defineApp()`
