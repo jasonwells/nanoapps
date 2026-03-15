@@ -4,7 +4,8 @@
   "license": "MIT",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./hono": "./src/hono.ts"
   },
   "scripts": {
     "dev": "bun run --watch src/server.ts",

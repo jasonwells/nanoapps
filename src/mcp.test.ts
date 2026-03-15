@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { Hono } from "hono";
 import type { RegisterFn } from "./define-app.ts";
 import { defineApp } from "./define-app.ts";
 import { createMcpHandler } from "./mcp.ts";
@@ -11,18 +10,13 @@ const echoApp = defineApp({
 	handler: async () => "echo-ok",
 });
 
-function createTestApp(opts?: { sessionTtlMs?: number }) {
-	const app = new Hono();
-	app.all(
-		"/mcp",
-		createMcpHandler({
-			name: "test",
-			version: "0.0.1",
-			registrations: [echoApp.register],
-			...opts,
-		}),
-	);
-	return app;
+function createHandler(opts?: { sessionTtlMs?: number }) {
+	return createMcpHandler({
+		name: "test",
+		version: "0.0.1",
+		registrations: [echoApp.register],
+		...opts,
+	});
 }
 
 const MCP_HEADERS = {
@@ -30,19 +24,24 @@ const MCP_HEADERS = {
 	Accept: "application/json, text/event-stream",
 };
 
-function mcpRequest(app: Hono, body: object) {
-	return app.request("/mcp", {
-		method: "POST",
-		headers: MCP_HEADERS,
-		body: JSON.stringify(body),
-	});
+function mcpRequest(
+	handler: (request: Request) => Promise<Response>,
+	body: object,
+) {
+	return handler(
+		new Request("http://localhost/mcp", {
+			method: "POST",
+			headers: MCP_HEADERS,
+			body: JSON.stringify(body),
+		}),
+	);
 }
 
 describe("createMcpHandler — stateless", () => {
-	const app = createTestApp();
+	const handler = createHandler();
 
 	test("tools/list returns registered tools", async () => {
-		const res = await mcpRequest(app, {
+		const res = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "tools/list",
@@ -56,7 +55,7 @@ describe("createMcpHandler — stateless", () => {
 	});
 
 	test("resources/list returns registered resources", async () => {
-		const res = await mcpRequest(app, {
+		const res = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "resources/list",
@@ -70,7 +69,7 @@ describe("createMcpHandler — stateless", () => {
 	});
 
 	test("tools/call invokes handler and returns result", async () => {
-		const res = await mcpRequest(app, {
+		const res = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "tools/call",
@@ -85,29 +84,33 @@ describe("createMcpHandler — stateless", () => {
 });
 
 describe("createMcpHandler — stale sessions", () => {
-	const app = createTestApp();
+	const handler = createHandler();
 
 	test("GET with unknown session ID returns 404", async () => {
-		const res = await app.request("/mcp", {
-			method: "GET",
-			headers: {
-				...MCP_HEADERS,
-				"mcp-session-id": "nonexistent-session-id",
-			},
-		});
+		const res = await handler(
+			new Request("http://localhost/mcp", {
+				method: "GET",
+				headers: {
+					...MCP_HEADERS,
+					"mcp-session-id": "nonexistent-session-id",
+				},
+			}),
+		);
 		expect(res.status).toBe(404);
 		const data = (await res.json()) as { error: { code: number } };
 		expect(data.error.code).toBe(-32000);
 	});
 
 	test("DELETE with unknown session ID returns 404", async () => {
-		const res = await app.request("/mcp", {
-			method: "DELETE",
-			headers: {
-				...MCP_HEADERS,
-				"mcp-session-id": "nonexistent-session-id",
-			},
-		});
+		const res = await handler(
+			new Request("http://localhost/mcp", {
+				method: "DELETE",
+				headers: {
+					...MCP_HEADERS,
+					"mcp-session-id": "nonexistent-session-id",
+				},
+			}),
+		);
 		expect(res.status).toBe(404);
 		const data = (await res.json()) as { error: { code: number } };
 		expect(data.error.code).toBe(-32000);
@@ -115,7 +118,7 @@ describe("createMcpHandler — stale sessions", () => {
 
 	test("disconnect does not cause stack overflow", async () => {
 		// Initialize a session
-		const initRes = await mcpRequest(app, {
+		const initRes = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "initialize",
@@ -129,32 +132,36 @@ describe("createMcpHandler — stale sessions", () => {
 		expect(sessionId).not.toBe("");
 
 		// DELETE the session (inspector disconnect) — should not throw
-		const res = await app.request("/mcp", {
-			method: "DELETE",
-			headers: {
-				...MCP_HEADERS,
-				"mcp-session-id": sessionId,
-			},
-		});
+		const res = await handler(
+			new Request("http://localhost/mcp", {
+				method: "DELETE",
+				headers: {
+					...MCP_HEADERS,
+					"mcp-session-id": sessionId,
+				},
+			}),
+		);
 		expect(res.status).toBe(200);
 
 		// Session should be gone — subsequent request gets 404
-		const afterRes = await app.request("/mcp", {
-			method: "GET",
-			headers: {
-				...MCP_HEADERS,
-				"mcp-session-id": sessionId,
-			},
-		});
+		const afterRes = await handler(
+			new Request("http://localhost/mcp", {
+				method: "GET",
+				headers: {
+					...MCP_HEADERS,
+					"mcp-session-id": sessionId,
+				},
+			}),
+		);
 		expect(afterRes.status).toBe(404);
 	});
 });
 
 describe("createMcpHandler — stateful", () => {
-	const app = createTestApp();
+	const handler = createHandler();
 
 	test("initialize returns session ID header", async () => {
-		const res = await mcpRequest(app, {
+		const res = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "initialize",
@@ -169,7 +176,7 @@ describe("createMcpHandler — stateful", () => {
 	});
 
 	test("session ID can be reused for subsequent requests", async () => {
-		const initRes = await mcpRequest(app, {
+		const initRes = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "initialize",
@@ -182,15 +189,17 @@ describe("createMcpHandler — stateful", () => {
 		const sessionId = initRes.headers.get("mcp-session-id") ?? "";
 		expect(sessionId).not.toBe("");
 
-		const res = await app.request("/mcp", {
-			method: "POST",
-			headers: { ...MCP_HEADERS, "mcp-session-id": sessionId },
-			body: JSON.stringify({
-				jsonrpc: "2.0",
-				id: 2,
-				method: "tools/list",
+		const res = await handler(
+			new Request("http://localhost/mcp", {
+				method: "POST",
+				headers: { ...MCP_HEADERS, "mcp-session-id": sessionId },
+				body: JSON.stringify({
+					jsonrpc: "2.0",
+					id: 2,
+					method: "tools/list",
+				}),
 			}),
-		});
+		);
 		expect(res.status).toBe(200);
 		const data = (await res.json()) as {
 			result: { tools: { name: string }[] };
@@ -214,17 +223,13 @@ describe("createMcpHandler — error handling", () => {
 	});
 
 	test("throwing register does not prevent other apps from loading", async () => {
-		const app = new Hono();
-		app.all(
-			"/mcp",
-			createMcpHandler({
-				name: "test",
-				version: "0.0.1",
-				registrations: [throwingRegister, echoApp.register],
-			}),
-		);
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [throwingRegister, echoApp.register],
+		});
 
-		const res = await mcpRequest(app, {
+		const res = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "tools/list",
@@ -237,17 +242,13 @@ describe("createMcpHandler — error handling", () => {
 	});
 
 	test("throwing tool handler returns MCP error response", async () => {
-		const app = new Hono();
-		app.all(
-			"/mcp",
-			createMcpHandler({
-				name: "test",
-				version: "0.0.1",
-				registrations: [throwingApp.register],
-			}),
-		);
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [throwingApp.register],
+		});
 
-		const res = await mcpRequest(app, {
+		const res = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "tools/call",
@@ -267,18 +268,14 @@ describe("createMcpHandler — error handling", () => {
 
 describe("createMcpHandler — session TTL", () => {
 	test("session expires after TTL elapses", async () => {
-		const app = new Hono();
-		app.all(
-			"/mcp",
-			createMcpHandler({
-				name: "test",
-				version: "0.0.1",
-				registrations: [echoApp.register],
-				sessionTtlMs: 10,
-			}),
-		);
+		const handler = createMcpHandler({
+			name: "test",
+			version: "0.0.1",
+			registrations: [echoApp.register],
+			sessionTtlMs: 10,
+		});
 
-		const initRes = await mcpRequest(app, {
+		const initRes = await mcpRequest(handler, {
 			jsonrpc: "2.0",
 			id: 1,
 			method: "initialize",
@@ -293,13 +290,15 @@ describe("createMcpHandler — session TTL", () => {
 
 		await Bun.sleep(50);
 
-		const res = await app.request("/mcp", {
-			method: "GET",
-			headers: {
-				...MCP_HEADERS,
-				"mcp-session-id": sessionId,
-			},
-		});
+		const res = await handler(
+			new Request("http://localhost/mcp", {
+				method: "GET",
+				headers: {
+					...MCP_HEADERS,
+					"mcp-session-id": sessionId,
+				},
+			}),
+		);
 		expect(res.status).toBe(404);
 	});
 });

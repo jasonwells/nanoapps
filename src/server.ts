@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { logger } from "hono/logger";
+import { mcpHandler } from "./hono.ts";
 import { collectApps } from "./loader.ts";
-import { createMcpHandler } from "./mcp.ts";
 
 const app = new Hono();
 
@@ -9,7 +9,7 @@ app.use(logger());
 
 app.all(
 	"/mcp",
-	createMcpHandler({
+	mcpHandler({
 		name: "nanoapps",
 		version: "0.1.0",
 		registrations: await collectApps(),

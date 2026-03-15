@@ -1,6 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
-import type { Context } from "hono";
 import type { RegisterFn } from "./define-app.ts";
 
 export interface McpHandlerOptions {
@@ -68,38 +67,38 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		return method;
 	}
 
-	return async (c: Context) => {
-		const sessionId = c.req.header("mcp-session-id");
+	return async (request: Request) => {
+		const sessionId = request.headers.get("mcp-session-id");
 
 		// Existing session
 		const existing = sessionId ? sessions.get(sessionId) : undefined;
 		if (existing) {
 			touch(sessionId as string);
-			const body = c.req.method === "POST" ? await c.req.json() : undefined;
+			const body = request.method === "POST" ? await request.json() : undefined;
 			if (body?.method) {
 				const short = sessionId?.slice(0, 8);
 				console.log(`  mcp ← ${describeRequest(body)} [session:${short}]`);
 			}
-			return existing.transport.handleRequest(c.req.raw, {
+			return existing.transport.handleRequest(request, {
 				parsedBody: body,
 			});
 		}
 
 		// GET/DELETE with an unknown session → 404
-		if (c.req.method !== "POST") {
-			console.log(`  mcp ← ${c.req.method} [session not found]`);
-			return c.json(
+		if (request.method !== "POST") {
+			console.log(`  mcp ← ${request.method} [session not found]`);
+			return Response.json(
 				{
 					jsonrpc: "2.0",
 					error: { code: -32000, message: "Session not found" },
 					id: null,
 				},
-				404,
+				{ status: 404 },
 			);
 		}
 
 		// Parse body to determine stateful vs stateless
-		const body = await c.req.json();
+		const body = await request.json();
 		const isInitialize = body?.method === "initialize";
 		const stateful = isInitialize || !!sessionId;
 		console.log(
@@ -120,7 +119,7 @@ export function createMcpHandler(options: McpHandlerOptions) {
 		}
 
 		await server.connect(transport);
-		const response = await transport.handleRequest(c.req.raw, {
+		const response = await transport.handleRequest(request, {
 			parsedBody: body,
 		});
 
