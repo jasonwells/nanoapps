@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { Hono } from "hono";
 import { logger } from "hono/logger";
+import { printBanner } from "./banner.ts";
 import { mcpHandler } from "./hono.ts";
 import { collectApps } from "./loader.ts";
 
@@ -21,21 +22,7 @@ app.all(
 
 app.get("/health", (c) => c.json({ status: "ok" }));
 
-const noColor = "NO_COLOR" in process.env;
-const purple = (s: string) =>
-	noColor ? s : `\x1b[38;2;130;87;229m${s}\x1b[0m`;
-
-console.log(
-	purple(`
- ███╗   ██╗ █████╗ ███╗   ██╗ ██████╗  █████╗ ██████╗ ██████╗ ███████╗
- ████╗  ██║██╔══██╗████╗  ██║██╔═══██╗██╔══██╗██╔══██╗██╔══██╗██╔════╝
- ██╔██╗ ██║███████║██╔██╗ ██║██║   ██║███████║██████╔╝██████╔╝███████╗
- ██║╚██╗██║██╔══██║██║╚██╗██║██║   ██║██╔══██║██╔═══╝ ██╔═══╝ ╚════██║
- ██║ ╚████║██║  ██║██║ ╚████║╚██████╔╝██║  ██║██║     ██║     ███████║
- ╚═╝  ╚═══╝╚═╝  ╚═╝╚═╝  ╚═══╝ ╚═════╝ ╚═╝  ╚═╝╚═╝     ╚═╝     ╚══════╝
-`),
-);
-console.log(purple(" ➜  http://localhost:3000\n"));
+printBanner("http://localhost:3000");
 
 export default {
 	port: 3000,

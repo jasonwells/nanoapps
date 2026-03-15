@@ -13,7 +13,8 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 - `src/define-app.ts` provides `defineApp()` which handles all MCP registration boilerplate
 - `defineApp()` supports single-tool, multi-tool, and tool-only (no UI) apps — the loader auto-detects based on whether `app.html` exists
 - `src/build.ts` exports `buildApps()` and `watchApps()` for compiling apps (tool.ts → tool.js, ui/ → app.html)
-- `src/cli.ts` is the CLI entry point (`nanoapps build [--watch]`) — dogfooded by `bun run build:apps`
+- `src/cli.ts` is the CLI entry point (`nanoapps build`, `nanoapps run`) — dogfooded by `bun run build:apps`
+- `src/banner.ts` provides `printBanner(url)` — shared ASCII banner used by `server.ts` and `cli.ts run`
 - `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, and types
 - Package subpath `nanoapps/hono` exports the Hono adapter
 - Package subpath `nanoapps/build` exports `buildApps` and `watchApps` for consumers to build their apps
@@ -29,6 +30,13 @@ bun run start            # Production server
 bun test                 # Run tests (Bun test runner)
 bun run check            # Lint (Biome)
 bun run fix              # Lint + autofix (Biome)
+```
+
+### CLI (`nanoapps` / `bunx nanoapps`)
+
+```bash
+nanoapps build [appsDir] [outDir] [--watch] [--standalone]
+nanoapps run [appsDir] [--port 3000]
 ```
 
 ## Code Conventions
@@ -80,3 +88,5 @@ See [docs/theming.md](docs/theming.md) for adding light/dark theme support to ap
 - **Body stream consumption**: In `mcp.ts`, body is parsed once and passed via `parsedBody` option to avoid double-reading the request stream
 - **registerAppTool requires `_meta.ui`**: `registerAppTool` from `@modelcontextprotocol/ext-apps/server` crashes if `_meta.ui` is omitted. Tool-only apps (no UI) must use `server.tool()` from the MCP SDK directly instead.
 - **Tool-only htmlDir signal**: The loader passes `htmlDir=false` (not `undefined`) when no `app.html` exists. `undefined` still means "use co-located fallback".
+- **`--standalone` build**: Default build uses `--packages=external` (npm imports stay as bare specifiers, resolved from `node_modules` at runtime). `--standalone` omits this flag so Bun bundles all deps into each `tool.js` — larger files but no runtime deps needed.
+- **Shared display strings**: ASCII banner and color helper live in `src/banner.ts`. Don't duplicate inline — import `printBanner()`.

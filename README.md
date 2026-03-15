@@ -186,10 +186,13 @@ const kanban = defineApp({
 Build tool.ts and UI into self-contained dist directories:
 
 ```bash
-npx nanoapps build                       # defaults: src/apps → dist
-npx nanoapps build src/apps dist         # explicit paths
-npx nanoapps build --watch               # watch mode — rebuild on file changes
+bunx nanoapps build                       # defaults: src/apps → dist
+bunx nanoapps build src/apps dist         # explicit paths
+bunx nanoapps build --watch               # watch mode — rebuild on file changes
+bunx nanoapps build --standalone          # bundle all deps into tool.js
 ```
+
+By default, built `tool.js` files keep npm packages as external imports (resolved from your `node_modules`). Use `--standalone` to bundle everything into each `tool.js` so the output has no runtime dependencies.
 
 Or use the programmatic API:
 
@@ -199,10 +202,25 @@ import { buildApps, watchApps } from "nanoapps/build";
 // One-shot build
 await buildApps({ appsDir: "src/apps", outDir: "dist" });
 
+// Standalone — bundle all deps into tool.js
+await buildApps({ appsDir: "src/apps", outDir: "dist", standalone: true });
+
 // Watch mode — returns a handle to stop watching
 const handle = await watchApps({ appsDir: "src/apps", outDir: "dist" });
 // handle.close() to stop
 ```
+
+### Run without a server file
+
+Serve your built apps directly from the CLI — no server code needed:
+
+```bash
+bunx nanoapps run                         # serves from ./dist on port 3000
+bunx nanoapps run ./my-apps               # custom apps directory
+bunx nanoapps run --port 8080             # custom port
+```
+
+This starts a server with `/mcp` and `/health` endpoints. The apps directory can also be set via `NANOAPPS_DIR` or `PORT` environment variables.
 
 ### Auto-discover apps with `collectApps`
 

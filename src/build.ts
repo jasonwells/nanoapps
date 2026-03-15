@@ -10,15 +10,17 @@ export interface BuildOptions {
 	appsDir: string;
 	/** Output directory (e.g. "dist") */
 	outDir: string;
+	/** Bundle all npm dependencies into tool.js (default: false — keeps them as external imports) */
+	standalone?: boolean;
 }
 
 export async function buildApps(options: BuildOptions): Promise<void> {
-	const { appsDir, outDir } = options;
+	const { appsDir, outDir, standalone } = options;
 	const entries = await readdir(appsDir, { withFileTypes: true });
 	const appDirs = entries.filter((e) => e.isDirectory());
 
 	for (const dir of appDirs) {
-		await buildApp(appsDir, outDir, dir.name);
+		await buildApp(appsDir, outDir, dir.name, standalone);
 	}
 }
 
@@ -26,6 +28,7 @@ async function buildApp(
 	appsDir: string,
 	outDir: string,
 	appName: string,
+	standalone?: boolean,
 ): Promise<void> {
 	const appPath = join(appsDir, appName);
 	const appOutDir = join(outDir, appName);
@@ -57,15 +60,16 @@ async function buildApp(
 
 	// Build tool (tool.ts → tool.js)
 	const toolEntry = join(appPath, "tool.ts");
+	const toolArgs = [
+		"build",
+		toolEntry,
+		`--outdir=${appOutDir}`,
+		"--target=bun",
+		"--format=esm",
+		...(standalone ? [] : ["--packages=external"]),
+	];
 	try {
-		await execFileAsync("bun", [
-			"build",
-			toolEntry,
-			`--outdir=${appOutDir}`,
-			"--target=bun",
-			"--format=esm",
-			"--packages=external",
-		]);
+		await execFileAsync("bun", toolArgs);
 		console.log(`  built: ${appName}/tool.js`);
 	} catch {
 		console.warn(`  skip tool: ${appName} (no tool.ts)`);
@@ -81,7 +85,7 @@ export interface WatchHandle {
  * Returns a handle with `close()` to stop watching.
  */
 export async function watchApps(options: BuildOptions): Promise<WatchHandle> {
-	const { appsDir, outDir } = options;
+	const { appsDir, outDir, standalone } = options;
 
 	// Initial full build
 	await buildApps(options);
@@ -112,7 +116,7 @@ export async function watchApps(options: BuildOptions): Promise<WatchHandle> {
 					for (const name of apps) {
 						console.log(`\n  rebuilding: ${name}`);
 						try {
-							await buildApp(appsDir, outDir, name);
+							await buildApp(appsDir, outDir, name, standalone);
 						} catch (err) {
 							console.error(`  rebuild failed: ${name}`, err);
 						}
