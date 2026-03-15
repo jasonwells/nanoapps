@@ -1,0 +1,12 @@
+{
+  "repositories": [
+    {
+      "name": "nanoapps",
+      "description": "Skills for building MCP apps with nanoapps",
+      "owner": {
+        "name": "nanoapps"
+      },
+      "source": "./plugins/nanoapps"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "nanoapps",
+  "description": "Skills for building MCP apps with nanoapps",
+  "version": "0.1.0",
+  "author": {
+    "name": "nanoapps"
+  },
+  "repository": "https://github.com/jasonwells/nanoapps",
+  "license": "MIT",
+  "keywords": ["mcp", "nanoapps", "tools"]
+}
