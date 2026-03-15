@@ -98,6 +98,68 @@ export default defineApp({
 
 Multi-tool apps work with or without a UI. See `src/apps/kanban/` for a full working example.
 
+## Authentication
+
+nanoapps supports passing auth context from your HTTP middleware into tool handlers. Provide a `resolveAuth` callback when creating the handler, and every tool receives the resolved identity via the `context` parameter.
+
+### Configure auth resolution
+
+```ts
+import { Hono } from "hono";
+import { collectApps } from "nanoapps";
+import { mcpHandler } from "nanoapps/hono";
+import { verifyJwt } from "./auth";
+
+const app = new Hono();
+
+app.all("/mcp", mcpHandler({
+  name: "my-server",
+  version: "1.0.0",
+  registrations: await collectApps("./dist"),
+  resolveAuth: async (request) => {
+    const user = await verifyJwt(request.headers.get("authorization"));
+    if (!user) return undefined;
+    return {
+      token: "",
+      clientId: user.id,
+      scopes: user.scopes,
+      extra: { email: user.email, role: user.role },
+    };
+  },
+}));
+```
+
+The `resolveAuth` callback receives the raw `Request` and returns an [`AuthInfo`](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/src/server/auth/types.ts) object (or `undefined`). It is called once per request — for both stateless and stateful session requests. Only read headers; do not consume the request body.
+
+### Access auth in tool handlers
+
+Every handler receives a second `context` argument with the resolved auth:
+
+```ts
+import { defineApp } from "nanoapps";
+
+export default defineApp({
+  name: "profile",
+  title: "User Profile",
+  description: "Returns the current user's profile.",
+  handler: async (args, context) => {
+    const userId = context.authInfo?.clientId;
+    const email = context.authInfo?.extra?.email;
+    if (!userId) return "Not authenticated";
+    return JSON.stringify({ userId, email });
+  },
+});
+```
+
+The `context` object contains:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `authInfo` | `AuthInfo \| undefined` | Auth info returned by `resolveAuth` |
+| `sessionId` | `string \| undefined` | MCP session ID (stateful connections only) |
+
+When no `resolveAuth` is configured, `context.authInfo` is `undefined`. The `context` parameter is always provided — handlers that don't need auth can simply ignore it.
+
 ## Build
 
 Build `tool.ts` files and UIs into self-contained dist directories:

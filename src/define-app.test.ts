@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 type ToolHandler = (
 	args: Record<string, unknown>,
+	extra?: { authInfo?: unknown; sessionId?: string },
 ) => Promise<{ content: unknown[]; isError?: boolean }>;
 
 type ResourceHandler = () => Promise<{
@@ -206,6 +207,37 @@ describe("defineApp — single tool", () => {
 		defineApp(base).register({} as never);
 		expect(capturedTools).toHaveLength(1);
 	});
+
+	test("forwards auth context to handler", async () => {
+		let received: unknown;
+		defineApp({
+			...base,
+			handler: async (_args, context) => {
+				received = context;
+				return "ok";
+			},
+		}).register({} as never);
+		const authInfo = {
+			token: "tok",
+			clientId: "client-1",
+			scopes: ["read"],
+		};
+		await capturedTools[0].handler({}, { authInfo, sessionId: "sess-1" });
+		expect(received).toEqual({ authInfo, sessionId: "sess-1" });
+	});
+
+	test("context defaults when extra is omitted", async () => {
+		let received: unknown;
+		defineApp({
+			...base,
+			handler: async (_args, context) => {
+				received = context;
+				return "ok";
+			},
+		}).register({} as never);
+		await capturedTools[0].handler({});
+		expect(received).toEqual({ authInfo: undefined, sessionId: undefined });
+	});
 });
 
 describe("defineApp — multi-tool", () => {
@@ -323,6 +355,27 @@ describe("defineApp — multi-tool", () => {
 		}).register({} as never);
 		expect(capturedTools[0].options.inputSchema).toEqual(schema);
 	});
+
+	test("forwards auth context to multi-tool handler", async () => {
+		let received: unknown;
+		defineApp({
+			name: "ctx",
+			title: "Ctx",
+			tools: [
+				{
+					name: "op",
+					description: "Op",
+					handler: async (_args, context) => {
+						received = context;
+						return "ok";
+					},
+				},
+			],
+		}).register({} as never);
+		const authInfo = { token: "t", clientId: "c", scopes: [] as string[] };
+		await capturedTools[0].handler({}, { authInfo, sessionId: "s-2" });
+		expect(received).toEqual({ authInfo, sessionId: "s-2" });
+	});
 });
 
 describe("defineApp — tool-only (no UI)", () => {
@@ -391,5 +444,19 @@ describe("defineApp — tool-only (no UI)", () => {
 			[{ type: "text", text: "result-a" }],
 			[{ type: "text", text: "result-b" }],
 		]);
+	});
+
+	test("tool-only handler receives auth context", async () => {
+		let received: unknown;
+		defineApp({
+			...base,
+			handler: async (_args, context) => {
+				received = context;
+				return "ok";
+			},
+		}).register(fakeServer(), false);
+		const authInfo = { token: "x", clientId: "y", scopes: [] as string[] };
+		await capturedTools[0].handler({}, { authInfo });
+		expect(received).toEqual({ authInfo, sessionId: undefined });
 	});
 });

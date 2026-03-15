@@ -15,7 +15,7 @@ Guidelines for contributing to nanoapps — whether using Claude, another AI ass
 - `src/build.ts` exports `buildApps()` and `watchApps()` for compiling apps (tool.ts → tool.js, ui/ → app.html)
 - `src/cli.ts` is the CLI entry point (`nanoapps build`, `nanoapps run`) — dogfooded by `bun run build:apps`
 - `src/banner.ts` provides `printBanner(url)` — shared ASCII banner used by `server.ts` and `cli.ts run`
-- `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, and types
+- `src/index.ts` is the package entry point — exports `defineApp`, `createMcpHandler`, `collectApps`, `AuthInfo`, `ToolContext`, and types
 - Package subpath `nanoapps/hono` exports the Hono adapter
 - Package subpath `nanoapps/build` exports `buildApps` and `watchApps` for consumers to build their apps
 
@@ -46,7 +46,7 @@ nanoapps run [appsDir] [--port 3000]
 - TypeScript strict mode — no `any` unless unavoidable
 - Each app's `tool.ts` default-exports a `defineApp()` call
 - Multi-tool apps use `tools: [{ name, description, inputSchema, handler }]` — each tool name is auto-prefixed with the app name (e.g. `"kanban"` + `"add_task"` → `"kanban_add_task"`)
-- Shared types (e.g. `RegisterFn`, `McpHandlerOptions`) are exported from `src/index.ts`
+- Shared types (e.g. `RegisterFn`, `McpHandlerOptions`, `ToolContext`, `AuthInfo`) are exported from `src/index.ts`
 - Resource URIs follow the pattern `ui://<app-name>/app.html`
 - Client-side code uses `@modelcontextprotocol/ext-apps` `App` class for host communication
 - Framework adapters go in their own file (e.g. `src/hono.ts`) and are exposed as package subpath exports
@@ -90,3 +90,6 @@ See [docs/theming.md](docs/theming.md) for adding light/dark theme support to ap
 - **Tool-only htmlDir signal**: The loader passes `htmlDir=false` (not `undefined`) when no `app.html` exists. `undefined` still means "use co-located fallback".
 - **`--standalone` build**: Default build uses `--packages=external` (npm imports stay as bare specifiers, resolved from `node_modules` at runtime). `--standalone` omits this flag so Bun bundles all deps into each `tool.js` — larger files but no runtime deps needed.
 - **Shared display strings**: ASCII banner and color helper live in `src/banner.ts`. Don't duplicate inline — import `printBanner()`.
+- **Handler signature**: `ToolHandler` is `(args, context) => Promise<string | ToolContent[]>`. The `context: ToolContext` parameter is always provided by `wrapHandler` (defaults to `{}` if the MCP SDK omits it). Handlers that don't need auth can ignore the second argument.
+- **resolveAuth runs per-request**: `resolveAuth` in `McpHandlerOptions` is called once per HTTP request (both stateless and stateful session requests). It receives the raw `Request` — only read headers, do not consume the body (it's already parsed by `mcp.ts`).
+- **AuthInfo type**: Re-exported from `@modelcontextprotocol/sdk/server/auth/types.js`. Use the `extra: Record<string, unknown>` field on `AuthInfo` for custom user data (email, role, etc.).
