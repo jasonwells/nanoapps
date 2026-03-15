@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { mcpHandler } from "./hono.ts";
@@ -12,7 +13,9 @@ app.all(
 	mcpHandler({
 		name: "nanoapps",
 		version: "0.1.0",
-		registrations: await collectApps(),
+		registrations: await collectApps({
+			distDir: join(import.meta.dir, "..", "dist"),
+		}),
 	}),
 );
 

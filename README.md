@@ -51,8 +51,8 @@ Create a `ui/` folder with `index.html`, `app.ts`, and `styles.css`. Then run `b
 
 | Command | Description |
 |---------|-------------|
-| `bun run dev` | Dev server with watch mode |
-| `bun run build:apps` | Build all app UIs into single HTML files |
+| `bun run dev` | Build watcher + dev server |
+| `bun run build:apps` | Build all apps (tools + UIs) into dist/ |
 | `bun run start` | Production server |
 | `bun test` | Run tests |
 | `bun run check` | Lint with Biome |
@@ -93,10 +93,51 @@ const myApp = defineApp({
 });
 ```
 
+### Build apps
+
+Build tool.ts and UI into self-contained dist directories:
+
+```bash
+npx nanoapps build                       # defaults: src/apps → dist
+npx nanoapps build src/apps dist         # explicit paths
+npx nanoapps build --watch               # watch mode — rebuild on file changes
+```
+
+Or use the programmatic API:
+
+```ts
+import { buildApps, watchApps } from "nanoapps/build";
+
+// One-shot build
+await buildApps({ appsDir: "src/apps", outDir: "dist" });
+
+// Watch mode — returns a handle to stop watching
+const handle = await watchApps({ appsDir: "src/apps", outDir: "dist" });
+// handle.close() to stop
+```
+
+### Auto-discover apps with `collectApps`
+
+Load all apps from a directory (pre-built or source):
+
+```ts
+import { collectApps } from "nanoapps";
+
+// Load pre-built apps from dist/ (tool.js + app.html co-located)
+const registrations = await collectApps("./dist");
+
+// Load source tools from src/apps/ with built HTML from dist/
+const registrations = await collectApps({
+  appsDir: "./src/apps",
+  distDir: "./dist",
+});
+```
+
 ### Mount with Hono
 
 ```ts
 import { Hono } from "hono";
+import { collectApps } from "nanoapps";
 import { mcpHandler } from "nanoapps/hono";
 
 const app = new Hono();
@@ -104,7 +145,7 @@ const app = new Hono();
 app.all("/mcp", mcpHandler({
   name: "my-server",
   version: "1.0.0",
-  registrations: [myApp.register],
+  registrations: await collectApps("./dist"),
 }));
 
 export default { port: 3000, fetch: app.fetch };
@@ -115,12 +156,12 @@ export default { port: 3000, fetch: app.fetch };
 The core `createMcpHandler` returns a `(request: Request) => Promise<Response>` function that works with any framework that supports the Web Standard Request/Response API.
 
 ```ts
-import { createMcpHandler } from "nanoapps";
+import { createMcpHandler, collectApps } from "nanoapps";
 
 const handler = createMcpHandler({
   name: "my-server",
   version: "1.0.0",
-  registrations: [myApp.register],
+  registrations: await collectApps("./dist"),
 });
 
 Bun.serve({ port: 3000, fetch: handler });

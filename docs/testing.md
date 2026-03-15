@@ -11,8 +11,9 @@ bun test src/mcp.test.ts # Run a single file
 
 ## Test Structure
 
-- `src/define-app.test.ts` — Unit tests for `defineApp()`. Mocks `@modelcontextprotocol/ext-apps/server` via `mock.module()` to capture what gets registered, then asserts tool name, metadata, resource URI, inputSchema, and handler wrapping behavior.
-- `src/loader.test.ts` — Tests that `collectApps()` discovers apps from `src/apps/` and returns valid register functions.
+- `src/define-app.test.ts` — Unit tests for `defineApp()`. Mocks `@modelcontextprotocol/ext-apps/server` via `mock.module()` to capture what gets registered, then asserts tool name, metadata, resource URI, inputSchema, handler wrapping behavior, and co-located HTML fallback.
+- `src/loader.test.ts` — Tests that `collectApps()` discovers apps from `src/apps/` and returns valid register functions. Covers the options object form, `distDir` HTML lookup, co-located HTML priority, and backward compatibility with string arg.
+- `src/build.test.ts` — Tests for `buildApps()` and `watchApps()`. Verifies tool and UI builds, skipping missing files, initial build in watch mode, and rebuild on file change.
 - `src/mcp.test.ts` — Integration tests for `createMcpHandler()`. Creates a Hono app with an inline test fixture (not real apps) and tests stateless requests (tools/list, resources/list, tools/call) and stateful session management (initialize, session reuse).
 
 ## Writing Tests
