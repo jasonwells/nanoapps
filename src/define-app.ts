@@ -37,7 +37,7 @@ export function defineApp(definition: AppDefinition): NanoApp {
 
 	return {
 		name,
-		register(server: McpServer) {
+		register(server: McpServer, htmlDir?: string) {
 			registerAppTool(
 				server,
 				name,
@@ -66,6 +66,10 @@ export function defineApp(definition: AppDefinition): NanoApp {
 				},
 			);
 
+			const htmlPath = htmlDir
+				? join(htmlDir, "app.html")
+				: join(import.meta.dir, "..", "dist", name, "app.html");
+
 			let cachedHtml: string | undefined;
 			registerAppResource(
 				server,
@@ -74,10 +78,7 @@ export function defineApp(definition: AppDefinition): NanoApp {
 				{ mimeType: RESOURCE_MIME_TYPE },
 				async () => {
 					try {
-						cachedHtml ??= await readFile(
-							join(import.meta.dir, "..", "dist", name, "app.html"),
-							"utf-8",
-						);
+						cachedHtml ??= await readFile(htmlPath, "utf-8");
 						return {
 							contents: [
 								{

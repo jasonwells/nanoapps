@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, mock, test } from "bun:test";
+import { mkdir, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 type ToolHandler = (
 	args: Record<string, unknown>,
@@ -158,5 +161,19 @@ describe("defineApp", () => {
 		const result = await capturedResourceHandler?.();
 		expect(result?.contents[0].mimeType).toBe("text/plain");
 		expect(result?.contents[0].text).toMatch(/Error loading UI:/);
+	});
+
+	test("uses custom htmlDir when passed as second arg", async () => {
+		const dir = join(tmpdir(), `nanoapps-test-${crypto.randomUUID()}`);
+		await mkdir(dir, { recursive: true });
+		await Bun.write(join(dir, "app.html"), "<html>custom</html>");
+
+		const app = defineApp(base);
+		app.register({} as never, dir);
+
+		const result = await capturedResourceHandler?.();
+		expect(result?.contents[0].text).toBe("<html>custom</html>");
+
+		await rm(dir, { recursive: true });
 	});
 });

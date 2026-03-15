@@ -3,16 +3,20 @@
   "version": "0.1.0",
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "nanoapps": "./src/cli.ts"
+  },
   "exports": {
     ".": "./src/index.ts",
-    "./hono": "./src/hono.ts"
+    "./hono": "./src/hono.ts",
+    "./build": "./src/build.ts"
   },
   "scripts": {
     "dev": "bun run --watch src/server.ts",
-    "build:apps": "bun run scripts/build-apps.ts",
+    "build:apps": "bun run src/cli.ts build",
     "start": "bun run src/server.ts",
-    "check": "biome check src/ scripts/",
-    "fix": "biome check --write src/ scripts/",
+    "check": "biome check src/",
+    "fix": "biome check --write src/",
     "inspector": "bunx @modelcontextprotocol/inspector",
     "docker:build": "docker build -t nanoapps .",
     "docker:run": "docker run -p 3000:3000 nanoapps",

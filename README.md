@@ -52,7 +52,7 @@ Create a `ui/` folder with `index.html`, `app.ts`, and `styles.css`. Then run `b
 | Command | Description |
 |---------|-------------|
 | `bun run dev` | Dev server with watch mode |
-| `bun run build:apps` | Build all app UIs into single HTML files |
+| `bun run build:apps` | Build all apps (tools + UIs) into dist/ |
 | `bun run start` | Production server |
 | `bun test` | Run tests |
 | `bun run check` | Lint with Biome |
@@ -91,6 +91,23 @@ const myApp = defineApp({
   inputSchema: { name: z.string() },
   handler: async (args) => `Hello, ${args.name}!`,
 });
+```
+
+### Build apps
+
+Build tool.ts and UI into self-contained dist directories:
+
+```bash
+npx nanoapps build              # defaults: src/apps → dist
+npx nanoapps build src/apps dist  # explicit paths
+```
+
+Or use the programmatic API:
+
+```ts
+import { buildApps } from "nanoapps/build";
+
+await buildApps({ appsDir: "src/apps", outDir: "dist" });
 ```
 
 ### Mount with Hono

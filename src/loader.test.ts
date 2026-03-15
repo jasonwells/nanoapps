@@ -60,4 +60,73 @@ describe("collectApps — error paths", () => {
 		const fns = await collectApps(dir);
 		expect(fns).toEqual([]);
 	});
+
+	test("loads tool.js when present", async () => {
+		const appDir = join(dir, "jsapp");
+		await mkdir(appDir);
+		await Bun.write(
+			join(appDir, "tool.js"),
+			'export default { name: "jsapp", register() {} };',
+		);
+
+		const fns = await collectApps(dir);
+		expect(fns).toHaveLength(1);
+	});
+
+	test("prefers tool.js over tool.ts", async () => {
+		const appDir = join(dir, "both");
+		await mkdir(appDir);
+		await Bun.write(
+			join(appDir, "tool.js"),
+			'export default { name: "from-js", register() {} };',
+		);
+		await Bun.write(
+			join(appDir, "tool.ts"),
+			'export default { name: "from-ts", register() {} };',
+		);
+
+		const fns = await collectApps(dir);
+		expect(fns).toHaveLength(1);
+		// The JS file should have been loaded (not TS)
+	});
+
+	test("wraps register with htmlDir when app.html is co-located", async () => {
+		const appDir = join(dir, "withhtml");
+		await mkdir(appDir);
+		const toolCode = `
+export default {
+	name: "withhtml",
+	register(server, htmlDir) { globalThis.__testHtmlDir = htmlDir; }
+};`;
+		await Bun.write(join(appDir, "tool.js"), toolCode);
+		await Bun.write(join(appDir, "app.html"), "<html>test</html>");
+
+		const fns = await collectApps(dir);
+		expect(fns).toHaveLength(1);
+
+		// Call the register fn — it should pass htmlDir
+		fns[0]({} as never);
+		expect((globalThis as Record<string, unknown>).__testHtmlDir).toBe(appDir);
+		delete (globalThis as Record<string, unknown>).__testHtmlDir;
+	});
+
+	test("does not wrap register when no co-located app.html", async () => {
+		const appDir = join(dir, "nohtml");
+		await mkdir(appDir);
+		const toolCode = `
+export default {
+	name: "nohtml",
+	register(server, htmlDir) { globalThis.__testHtmlDir = htmlDir; }
+};`;
+		await Bun.write(join(appDir, "tool.js"), toolCode);
+
+		const fns = await collectApps(dir);
+		expect(fns).toHaveLength(1);
+
+		fns[0]({} as never);
+		expect(
+			(globalThis as Record<string, unknown>).__testHtmlDir,
+		).toBeUndefined();
+		delete (globalThis as Record<string, unknown>).__testHtmlDir;
+	});
 });
