@@ -1,23 +1,7 @@
-import {
-	App,
-	applyDocumentTheme,
-	applyHostFonts,
-	applyHostStyleVariables,
-} from "@modelcontextprotocol/ext-apps";
+import { Nanoapp } from "../../../ui.ts";
 
-const app = new App({ name: "Kanban Board", version: "0.1.0" });
+const app = new Nanoapp({ name: "Kanban Board", version: "0.1.0" });
 
-/* ===== Host theme ===== */
-function applyHostContext(ctx: ReturnType<typeof app.getHostContext>) {
-	if (!ctx) return;
-	if (ctx.theme) applyDocumentTheme(ctx.theme);
-	if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-	if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
-}
-
-app.onhostcontextchanged = applyHostContext;
-
-/* ===== DOM refs ===== */
 const badge = document.getElementById("status-badge") as HTMLElement;
 const statusLabel = document.getElementById("status-label") as HTMLElement;
 const taskInput = document.getElementById("task-input") as HTMLInputElement;
@@ -32,20 +16,6 @@ interface Task {
 	column: string;
 }
 
-/* ===== Parse server JSON from MCP result ===== */
-function parseResult(result: {
-	content?: { type: string; text?: string }[];
-}): Record<string, unknown> | null {
-	const text = result.content?.find((c) => c.type === "text")?.text;
-	if (!text) return null;
-	try {
-		return JSON.parse(text);
-	} catch {
-		return null;
-	}
-}
-
-/* ===== Render board ===== */
 function renderBoard(board: Record<string, Task[]>) {
 	for (const col of COLUMNS) {
 		const list = document.getElementById(`list-${col}`);
@@ -69,7 +39,7 @@ function renderBoard(board: Record<string, Task[]>) {
 			if (colIdx > 0) {
 				const leftBtn = document.createElement("button");
 				leftBtn.className = "task-btn";
-				leftBtn.textContent = "\u2190";
+				leftBtn.textContent = "←";
 				leftBtn.title = `Move to ${COLUMNS[colIdx - 1]}`;
 				leftBtn.addEventListener("click", () =>
 					moveTask(task.id, COLUMNS[colIdx - 1]),
@@ -79,7 +49,7 @@ function renderBoard(board: Record<string, Task[]>) {
 			if (colIdx < COLUMNS.length - 1) {
 				const rightBtn = document.createElement("button");
 				rightBtn.className = "task-btn";
-				rightBtn.textContent = "\u2192";
+				rightBtn.textContent = "→";
 				rightBtn.title = `Move to ${COLUMNS[colIdx + 1]}`;
 				rightBtn.addEventListener("click", () =>
 					moveTask(task.id, COLUMNS[colIdx + 1]),
@@ -89,7 +59,7 @@ function renderBoard(board: Record<string, Task[]>) {
 
 			const deleteBtn = document.createElement("button");
 			deleteBtn.className = "task-btn task-btn-delete";
-			deleteBtn.textContent = "\u00d7";
+			deleteBtn.textContent = "×";
 			deleteBtn.title = "Delete task";
 			deleteBtn.addEventListener("click", () => deleteTask(task.id));
 			actions.appendChild(deleteBtn);
@@ -100,23 +70,17 @@ function renderBoard(board: Record<string, Task[]>) {
 	}
 }
 
-/* ===== Status message ===== */
 function setMessage(text: string) {
 	messageEl.textContent = text;
 }
 
-/* ===== Tool calls ===== */
 async function addTask() {
 	const title = taskInput.value.trim();
 	if (!title) return;
 	taskInput.value = "";
 
-	const result = await app.callServerTool({
-		name: "kanban_add_task",
-		arguments: { title },
-	});
-
-	const data = parseResult(result);
+	const result = await app.callTool("kanban_add_task", { title });
+	const data = result.data as Record<string, unknown> | null;
 	if (data?.error) {
 		setMessage(data.error as string);
 		return;
@@ -126,12 +90,11 @@ async function addTask() {
 }
 
 async function moveTask(taskId: string, toColumn: string) {
-	const result = await app.callServerTool({
-		name: "kanban_move_task",
-		arguments: { task_id: taskId, to_column: toColumn },
+	const result = await app.callTool("kanban_move_task", {
+		task_id: taskId,
+		to_column: toColumn,
 	});
-
-	const data = parseResult(result);
+	const data = result.data as Record<string, unknown> | null;
 	if (data?.error) {
 		setMessage(data.error as string);
 		return;
@@ -141,12 +104,8 @@ async function moveTask(taskId: string, toColumn: string) {
 }
 
 async function deleteTask(taskId: string) {
-	const result = await app.callServerTool({
-		name: "kanban_delete_task",
-		arguments: { task_id: taskId },
-	});
-
-	const data = parseResult(result);
+	const result = await app.callTool("kanban_delete_task", { task_id: taskId });
+	const data = result.data as Record<string, unknown> | null;
 	if (data?.error) {
 		setMessage(data.error as string);
 		return;
@@ -155,36 +114,25 @@ async function deleteTask(taskId: string) {
 	setMessage("Task deleted");
 }
 
-/* ===== Handle externally-triggered tool results ===== */
-app.ontoolresult = (result: {
-	content?: { type: string; text?: string }[];
-}) => {
-	const data = parseResult(result);
+app.onToolResult((result) => {
+	const data = result.data as Record<string, unknown> | null;
 	if (!data?.board) return;
 	renderBoard(data.board as Record<string, Task[]>);
 	if (data.action) setMessage(`Task ${data.action}`);
-};
+});
 
-/* ===== Event listeners ===== */
 addBtn.addEventListener("click", addTask);
 taskInput.addEventListener("keydown", (e) => {
 	if (e.key === "Enter") addTask();
 });
 
-/* ===== Init ===== */
 async function loadBoard() {
-	const result = await app.callServerTool({
-		name: "kanban_list_tasks",
-		arguments: {},
-	});
-	const data = parseResult(result);
+	const result = await app.callTool("kanban_list_tasks");
+	const data = result.data as Record<string, unknown> | null;
 	if (data?.board) renderBoard(data.board as Record<string, Task[]>);
 }
 
-app.connect().then(() => {
-	applyHostContext(app.getHostContext());
-	loadBoard();
-});
+app.ready.then(loadBoard);
 badge.classList.add("connected");
 statusLabel.textContent = "Connected";
 setMessage("Add a task to get started");

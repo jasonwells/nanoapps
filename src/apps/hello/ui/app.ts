@@ -1,27 +1,12 @@
-import {
-	App,
-	applyDocumentTheme,
-	applyHostFonts,
-	applyHostStyleVariables,
-} from "@modelcontextprotocol/ext-apps";
+import { Nanoapp } from "../../../ui.ts";
 
-const app = new App({ name: "Hello Nanoapp", version: "0.1.0" });
-
-function applyHostContext(ctx: ReturnType<typeof app.getHostContext>) {
-	if (!ctx) return;
-	if (ctx.theme) applyDocumentTheme(ctx.theme);
-	if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-	if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
-}
-
-app.onhostcontextchanged = applyHostContext;
+const app = new Nanoapp({ name: "Hello Nanoapp", version: "0.1.0" });
 
 const badge = document.getElementById("status-badge") as HTMLElement;
 const statusLabel = document.getElementById("status-label") as HTMLElement;
 const timeValue = document.getElementById("time-value") as HTMLElement;
 const btn = document.getElementById("ping-btn") as HTMLButtonElement;
 
-// Track pointer for ripple effect
 btn.addEventListener("pointermove", (e) => {
 	const rect = btn.getBoundingClientRect();
 	btn.style.setProperty(
@@ -46,21 +31,19 @@ function setConnected() {
 	btn.disabled = false;
 }
 
-app.connect().then(() => applyHostContext(app.getHostContext()));
-
-function handleResult(result: { content?: { type: string; text?: string }[] }) {
-	const text = result.content?.find((c) => c.type === "text");
-	const match = text?.text?.match(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/);
+function handleText(text: string | undefined) {
+	const match = text?.match(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/);
 	if (match) showTime(match[0]);
 }
 
-app.ontoolresult = handleResult;
+app.onToolResult((result) => handleText(result.text));
 
 btn.addEventListener("click", async () => {
 	btn.classList.add("loading");
 	btn.disabled = true;
 
-	handleResult(await app.callServerTool({ name: "hello", arguments: {} }));
+	const result = await app.callTool("hello");
+	handleText(result.text);
 
 	btn.classList.remove("loading");
 	btn.disabled = false;

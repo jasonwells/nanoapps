@@ -20,6 +20,7 @@ interface CapturedTool {
 
 const capturedTools: CapturedTool[] = [];
 let capturedResourceUri: string | undefined;
+let capturedResourceOptions: Record<string, unknown> | undefined;
 let capturedResourceHandler: ResourceHandler | undefined;
 
 mock.module("@modelcontextprotocol/ext-apps/server", () => ({
@@ -35,10 +36,11 @@ mock.module("@modelcontextprotocol/ext-apps/server", () => ({
 		_server: unknown,
 		uri: string,
 		_name: string,
-		_options: unknown,
+		options: Record<string, unknown>,
 		handler: ResourceHandler,
 	) => {
 		capturedResourceUri = uri;
+		capturedResourceOptions = options;
 		capturedResourceHandler = handler;
 	},
 	RESOURCE_MIME_TYPE: "text/html;profile=mcp-app",
@@ -67,6 +69,7 @@ function fakeServer() {
 beforeEach(() => {
 	capturedTools.length = 0;
 	capturedResourceUri = undefined;
+	capturedResourceOptions = undefined;
 	capturedResourceHandler = undefined;
 });
 
@@ -458,5 +461,177 @@ describe("defineApp — tool-only (no UI)", () => {
 		const authInfo = { token: "x", clientId: "y", scopes: [] as string[] };
 		await capturedTools[0].handler({}, { authInfo });
 		expect(received).toEqual({ authInfo, sessionId: undefined });
+	});
+});
+
+describe("defineApp — OpenAI Apps SDK compatibility", () => {
+	test("always emits openai/outputTemplate alongside ui.resourceUri", () => {
+		defineApp(base).register({} as never);
+		const meta = capturedTools[0].options._meta as Record<string, unknown>;
+		expect(meta["openai/outputTemplate"]).toBe("ui://test-tool/app.html");
+		expect((meta.ui as { resourceUri: string }).resourceUri).toBe(
+			"ui://test-tool/app.html",
+		);
+	});
+
+	test("omits optional openai tool fields by default", () => {
+		defineApp(base).register({} as never);
+		const meta = capturedTools[0].options._meta as Record<string, unknown>;
+		expect(meta["openai/toolInvocation/invoking"]).toBeUndefined();
+		expect(meta["openai/toolInvocation/invoked"]).toBeUndefined();
+		expect(meta["openai/widgetAccessible"]).toBeUndefined();
+	});
+
+	test("emits invoking, invoked, widgetAccessible when configured", () => {
+		defineApp({
+			...base,
+			invoking: "Saying hello…",
+			invoked: "Said hello",
+			widgetAccessible: true,
+		}).register({} as never);
+		const meta = capturedTools[0].options._meta as Record<string, unknown>;
+		expect(meta["openai/toolInvocation/invoking"]).toBe("Saying hello…");
+		expect(meta["openai/toolInvocation/invoked"]).toBe("Said hello");
+		expect(meta["openai/widgetAccessible"]).toBe(true);
+	});
+
+	test("multi-tool: openai fields are per-tool", () => {
+		defineApp({
+			name: "k",
+			title: "K",
+			tools: [
+				{
+					name: "a",
+					description: "A",
+					invoking: "doing a",
+					handler: async () => "a",
+				},
+				{
+					name: "b",
+					description: "B",
+					widgetAccessible: true,
+					handler: async () => "b",
+				},
+			],
+		}).register({} as never);
+		const metaA = capturedTools[0].options._meta as Record<string, unknown>;
+		const metaB = capturedTools[1].options._meta as Record<string, unknown>;
+		expect(metaA["openai/toolInvocation/invoking"]).toBe("doing a");
+		expect(metaA["openai/widgetAccessible"]).toBeUndefined();
+		expect(metaB["openai/toolInvocation/invoking"]).toBeUndefined();
+		expect(metaB["openai/widgetAccessible"]).toBe(true);
+	});
+
+	test("defaults resource mimeType to MCP Apps unified spec", () => {
+		defineApp(base).register({} as never);
+		expect(capturedResourceOptions?.mimeType).toBe("text/html;profile=mcp-app");
+	});
+
+	test("opts into skybridge MIME via app config", () => {
+		defineApp({ ...base, mimeType: "text/html+skybridge" }).register(
+			{} as never,
+		);
+		expect(capturedResourceOptions?.mimeType).toBe("text/html+skybridge");
+	});
+
+	test("resource contents inherit configured MIME type", async () => {
+		const dir = join(tmpdir(), `nanoapps-test-${crypto.randomUUID()}`);
+		await mkdir(dir, { recursive: true });
+		await writeFile(join(dir, "app.html"), "<html>x</html>");
+		defineApp({ ...base, mimeType: "text/html+skybridge" }).register(
+			{} as never,
+			dir,
+		);
+		const result = await capturedResourceHandler?.();
+		expect(result?.contents[0].mimeType).toBe("text/html+skybridge");
+		await rm(dir, { recursive: true });
+	});
+
+	test("omits resource _meta when no widget metadata configured", () => {
+		defineApp(base).register({} as never);
+		expect(capturedResourceOptions?._meta).toBeUndefined();
+	});
+
+	test("emits widget metadata aliases on resource _meta", () => {
+		defineApp({
+			...base,
+			widgetDescription: "Says hello",
+			widgetPrefersBorder: true,
+			widgetDomain: "hello.example.com",
+			widgetCSP: {
+				connectDomains: ["https://api.example.com"],
+				resourceDomains: ["https://cdn.example.com"],
+			},
+		}).register({} as never);
+		const meta = capturedResourceOptions?._meta as Record<string, unknown>;
+		expect(meta["openai/widgetDescription"]).toBe("Says hello");
+		expect(meta["openai/widgetPrefersBorder"]).toBe(true);
+		expect(meta["openai/widgetDomain"]).toBe("hello.example.com");
+		expect(meta["openai/widgetCSP"]).toEqual({
+			connect_domains: ["https://api.example.com"],
+			resource_domains: ["https://cdn.example.com"],
+			frame_domains: [],
+		});
+		const ui = meta.ui as Record<string, unknown>;
+		expect(ui.prefersBorder).toBe(true);
+		expect(ui.domain).toBe("hello.example.com");
+		expect(ui.csp).toEqual({
+			connectDomains: ["https://api.example.com"],
+			resourceDomains: ["https://cdn.example.com"],
+		});
+	});
+
+	test("widget metadata can be set on multi-tool app", () => {
+		defineApp({
+			name: "k",
+			title: "K",
+			widgetDescription: "Multi widget",
+			widgetPrefersBorder: false,
+			tools: [{ name: "x", description: "X", handler: async () => "x" }],
+		}).register({} as never);
+		const meta = capturedResourceOptions?._meta as Record<string, unknown>;
+		expect(meta["openai/widgetDescription"]).toBe("Multi widget");
+		expect(meta["openai/widgetPrefersBorder"]).toBe(false);
+	});
+
+	test("handler can return structuredContent + content + _meta object", async () => {
+		defineApp({
+			...base,
+			handler: async () => ({
+				content: [{ type: "text" as const, text: "narration" }],
+				structuredContent: { count: 3 },
+				_meta: { "openai/widgetSessionId": "abc" },
+			}),
+		}).register({} as never);
+		const result = await capturedTools[0].handler({});
+		expect(result).toEqual({
+			content: [{ type: "text", text: "narration" }],
+			structuredContent: { count: 3 },
+			_meta: { "openai/widgetSessionId": "abc" },
+		});
+	});
+
+	test("handler can return only structuredContent", async () => {
+		defineApp({
+			...base,
+			handler: async () => ({ structuredContent: { ok: true } }),
+		}).register({} as never);
+		const result = await capturedTools[0].handler({});
+		expect(result).toEqual({ structuredContent: { ok: true } });
+	});
+
+	test("isError flag survives object return shape", async () => {
+		defineApp({
+			...base,
+			handler: async () => ({
+				content: [{ type: "text" as const, text: "bad" }],
+				isError: true,
+			}),
+		}).register({} as never);
+		const result = await capturedTools[0].handler({});
+		expect(result).toEqual({
+			content: [{ type: "text", text: "bad" }],
+			isError: true,
+		});
 	});
 });

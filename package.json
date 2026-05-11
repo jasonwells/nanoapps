@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./hono": "./src/hono.ts",
-    "./build": "./src/build.ts"
+    "./build": "./src/build.ts",
+    "./ui": "./src/ui.ts"
   },
   "scripts": {
     "dev": "bun run src/cli.ts build --watch & bun run --watch src/server.ts",

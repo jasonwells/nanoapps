@@ -8,7 +8,7 @@
 bun add nanoapps zod
 ```
 
-Apps with a UI also need the MCP Apps client SDK for host communication (theme, messaging, etc.):
+Apps with a UI use the `nanoapps/ui` client helper for host communication (theme, tool calls, state, follow-ups) — see [client.md](./client.md). It depends on the MCP Apps client SDK:
 
 ```bash
 bun add @modelcontextprotocol/ext-apps
@@ -101,3 +101,46 @@ See the [README](../README.md#authentication) for how to configure `resolveAuth`
 ## Session Handling
 
 Stateful MCP sessions are managed by a pluggable `SessionStore`. The default in-memory store handles TTL-based eviction automatically. To use a custom store (e.g. Redis, LRU, max-session limits), see the [README](../README.md#session-handling).
+
+## OpenAI Apps SDK (ChatGPT) compatibility
+
+`defineApp` always emits unified-spec `_meta.ui.*` fields and their OpenAI `_meta["openai/*"]` aliases, so the same server works with Anthropic's MCP Apps hosts and ChatGPT. Optional per-app fields:
+
+```ts
+defineApp({
+  name: "hello",
+  title: "Hello",
+  description: "...",
+  handler: async () => "hi",
+
+  // Per-tool (OpenAI Apps SDK)
+  invoking: "Greeting…",         // openai/toolInvocation/invoking
+  invoked: "Said hello",         // openai/toolInvocation/invoked
+  widgetAccessible: true,        // openai/widgetAccessible — lets the widget call this tool back
+
+  // Resource-level (UI metadata)
+  mimeType: "text/html+skybridge", // required by ChatGPT; default is "text/html;profile=mcp-app"
+  widgetDescription: "Says hello",
+  widgetPrefersBorder: true,
+  widgetDomain: "hello.example.com",
+  widgetCSP: {
+    connectDomains: ["https://api.example.com"],
+    resourceDomains: ["https://cdn.example.com"],
+    frameDomains: [],
+  },
+});
+```
+
+For **multi-tool** apps, put `invoking` / `invoked` / `widgetAccessible` on each entry in `tools[]`; the resource-level fields go on the app definition.
+
+Handlers can return the full OpenAI tool-result shape for structured data and widget-only payloads:
+
+```ts
+handler: async () => ({
+  content: [{ type: "text", text: "Narration for the model" }],
+  structuredContent: { count: 3 },          // visible to model AND widget
+  _meta: { "openai/widgetSessionId": "x" }, // widget-only, hidden from model
+});
+```
+
+Plain `string` and `ToolContent[]` returns still work unchanged.

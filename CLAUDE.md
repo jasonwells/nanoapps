@@ -10,6 +10,8 @@ See @docs/adding-apps.md for creating new apps (single-tool, multi-tool, tool-on
 
 See @docs/theming.md for adding light/dark theme support to app UIs.
 
+See @docs/client.md for the `Nanoapp` browser helper (unified API across ChatGPT and Anthropic MCP Apps hosts).
+
 Auth context: `resolveAuth` on `McpHandlerOptions` → `context.authInfo` in handlers. See README "Authentication" section and @docs/adding-apps.md.
 
 Session handling: Pluggable via `sessionStore` on `McpHandlerOptions`. Default `MemorySessionStore` uses TTL eviction. See README "Session Handling" section.

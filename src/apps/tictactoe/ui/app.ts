@@ -1,23 +1,7 @@
-import {
-	App,
-	applyDocumentTheme,
-	applyHostFonts,
-	applyHostStyleVariables,
-} from "@modelcontextprotocol/ext-apps";
+import { Nanoapp } from "../../../ui.ts";
 
-const app = new App({ name: "Tic-Tac-Toe", version: "0.1.0" });
+const app = new Nanoapp({ name: "Tic-Tac-Toe", version: "0.1.0" });
 
-/* ===== Host theme ===== */
-function applyHostContext(ctx: ReturnType<typeof app.getHostContext>) {
-	if (!ctx) return;
-	if (ctx.theme) applyDocumentTheme(ctx.theme);
-	if (ctx.styles?.variables) applyHostStyleVariables(ctx.styles.variables);
-	if (ctx.styles?.css?.fonts) applyHostFonts(ctx.styles.css.fonts);
-}
-
-app.onhostcontextchanged = applyHostContext;
-
-/* ===== DOM refs ===== */
 const badge = document.getElementById("status-badge") as HTMLElement;
 const statusLabel = document.getElementById("status-label") as HTMLElement;
 const boardEl = document.getElementById("board") as HTMLElement;
@@ -29,7 +13,6 @@ const scoreOEl = document.getElementById("score-o") as HTMLElement;
 
 const cells = [...boardEl.querySelectorAll<HTMLButtonElement>(".cell")];
 
-/* ===== State ===== */
 let board: string[] = ["", "", "", "", "", "", "", "", ""];
 let gameActive = false;
 let waiting = false;
@@ -48,7 +31,6 @@ const WINS = [
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/* ===== SVG piece creation ===== */
 const NS = "http://www.w3.org/2000/svg";
 
 function createXSvg(): SVGSVGElement {
@@ -104,20 +86,6 @@ function renderPiece(index: number, mark: "X" | "O") {
 	cell.append(mark === "X" ? createXSvg() : createOSvg());
 }
 
-/* ===== Parse server JSON from MCP result ===== */
-function parseResult(result: {
-	content?: { type: string; text?: string }[];
-}): Record<string, unknown> | null {
-	const text = result.content?.find((c) => c.type === "text")?.text;
-	if (!text) return null;
-	try {
-		return JSON.parse(text);
-	} catch {
-		return null;
-	}
-}
-
-/* ===== Win detection (for UI highlighting) ===== */
 function findWinLine(b: string[]): number[] | null {
 	for (const [a, bb, c] of WINS) {
 		if (b[a] && b[a] === b[bb] && b[bb] === b[c]) return [a, bb, c];
@@ -125,7 +93,6 @@ function findWinLine(b: string[]): number[] | null {
 	return null;
 }
 
-/* ===== UI helpers ===== */
 function setMessage(text: string, thinking = false) {
 	messageEl.textContent = text;
 	messageEl.classList.toggle("thinking", thinking);
@@ -170,21 +137,20 @@ function handleGameOver(status: string) {
 	updateScore();
 }
 
-/* ===== Cell click handler ===== */
 async function handleCellClick(index: number) {
 	if (!gameActive || waiting || board[index] !== "") return;
 	waiting = true;
 
-	// Render X immediately (visual-only, board state sent pre-move)
 	renderPiece(index, "X");
-	setMessage("Thinking\u2026", true);
+	setMessage("Thinking…", true);
 
-	const result = await app.callServerTool({
-		name: "tictactoe",
-		arguments: { action: "move", board, position: index },
+	const result = await app.callTool("tictactoe", {
+		action: "move",
+		board,
+		position: index,
 	});
 
-	const data = parseResult(result);
+	const data = parseGame(result);
 	if (!data || data.error) {
 		setMessage((data?.error as string) || "Something went wrong.");
 		cells[index].querySelector("svg")?.remove();
@@ -209,7 +175,6 @@ async function handleCellClick(index: number) {
 	waiting = false;
 }
 
-/* ===== New game ===== */
 async function startNewGame() {
 	for (const cell of cells) {
 		cell.innerHTML = "";
@@ -220,16 +185,11 @@ async function startNewGame() {
 	gameActive = true;
 	waiting = false;
 
-	const result = await app.callServerTool({
-		name: "tictactoe",
-		arguments: { action: "new_game" },
-	});
-
-	const data = parseResult(result);
+	const result = await app.callTool("tictactoe", { action: "new_game" });
+	const data = parseGame(result);
 	setMessage((data?.message as string) || "Your move.");
 }
 
-/* ===== Event listeners ===== */
 for (const cell of cells) {
 	cell.addEventListener("click", () => {
 		handleCellClick(Number(cell.dataset.index));
@@ -238,11 +198,8 @@ for (const cell of cells) {
 
 newGameBtn.addEventListener("click", startNewGame);
 
-/* ===== Handle externally-triggered tool results ===== */
-app.ontoolresult = (result: {
-	content?: { type: string; text?: string }[];
-}) => {
-	const data = parseResult(result);
+app.onToolResult((result) => {
+	const data = parseGame(result);
 	if (!data?.board) return;
 
 	board = data.board as string[];
@@ -258,10 +215,8 @@ app.ontoolresult = (result: {
 	} else {
 		gameActive = true;
 	}
-};
+});
 
-/* ===== Init ===== */
-app.connect().then(() => applyHostContext(app.getHostContext()));
 badge.classList.add("connected");
 statusLabel.textContent = "Connected";
 startNewGame();
