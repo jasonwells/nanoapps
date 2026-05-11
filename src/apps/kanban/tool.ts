@@ -19,14 +19,25 @@ function boardState() {
 	return { columns: COLUMNS, board };
 }
 
+function respond(extra: Record<string, unknown> = {}) {
+	const payload = { ...boardState(), ...extra };
+	return {
+		structuredContent: payload,
+		content: [{ type: "text" as const, text: JSON.stringify(payload) }],
+	};
+}
+
 export default defineApp({
 	name: "kanban",
 	title: "Kanban Board",
+	mimeType: "text/html+skybridge",
+	widgetPrefersBorder: true,
+	widgetAccessible: true,
 	tools: [
 		{
 			name: "list_tasks",
 			description: "List all tasks on the kanban board",
-			handler: async () => JSON.stringify(boardState()),
+			handler: async () => respond(),
 		},
 		{
 			name: "add_task",
@@ -43,7 +54,7 @@ export default defineApp({
 				const column = (args.column as string) || "todo";
 				const task: Task = { id: String(nextId++), title, column };
 				tasks.push(task);
-				return JSON.stringify({ ...boardState(), action: "added", task });
+				return respond({ action: "added", task });
 			},
 		},
 		{
@@ -59,9 +70,9 @@ export default defineApp({
 				const taskId = args.task_id as string;
 				const toColumn = args.to_column as string;
 				const task = tasks.find((t) => t.id === taskId);
-				if (!task) return JSON.stringify({ error: "Task not found" });
+				if (!task) return respond({ error: "Task not found" });
 				task.column = toColumn;
-				return JSON.stringify({ ...boardState(), action: "moved", task });
+				return respond({ action: "moved", task });
 			},
 		},
 		{
@@ -73,13 +84,9 @@ export default defineApp({
 			handler: async (args) => {
 				const taskId = args.task_id as string;
 				const idx = tasks.findIndex((t) => t.id === taskId);
-				if (idx === -1) return JSON.stringify({ error: "Task not found" });
+				if (idx === -1) return respond({ error: "Task not found" });
 				const [removed] = tasks.splice(idx, 1);
-				return JSON.stringify({
-					...boardState(),
-					action: "deleted",
-					task: removed,
-				});
+				return respond({ action: "deleted", task: removed });
 			},
 		},
 	],
