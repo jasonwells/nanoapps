@@ -7,6 +7,8 @@ const statusLabel = document.getElementById("status-label") as HTMLElement;
 const taskInput = document.getElementById("task-input") as HTMLInputElement;
 const addBtn = document.getElementById("add-btn") as HTMLButtonElement;
 const messageEl = document.getElementById("message") as HTMLElement;
+const expandBtn = document.getElementById("expand-btn") as HTMLButtonElement;
+const expandLabel = document.getElementById("expand-label") as HTMLElement;
 
 const COLUMNS = ["todo", "in-progress", "done"];
 
@@ -126,13 +128,31 @@ taskInput.addEventListener("keydown", (e) => {
 	if (e.key === "Enter") addTask();
 });
 
+function syncDisplayMode(mode: string | undefined) {
+	const m = mode ?? "inline";
+	document.documentElement.dataset.displayMode = m;
+	expandLabel.textContent = m === "fullscreen" ? "Collapse" : "Expand";
+}
+
+expandBtn.addEventListener("click", () => {
+	const target =
+		app.context.displayMode === "fullscreen" ? "inline" : "fullscreen";
+	app.requestDisplayMode(target);
+});
+
+app.onContextChange((ctx) => syncDisplayMode(ctx.displayMode));
+
 async function loadBoard() {
 	const result = await app.callTool("kanban_list_tasks");
 	const data = result.data as Record<string, unknown> | null;
 	if (data?.board) renderBoard(data.board as Record<string, Task[]>);
 }
 
-app.ready.then(loadBoard);
+app.ready.then(() => {
+	syncDisplayMode(app.context.displayMode);
+	expandBtn.hidden = false;
+	loadBoard();
+});
 badge.classList.add("connected");
 statusLabel.textContent = "Connected";
 setMessage("Add a task to get started");

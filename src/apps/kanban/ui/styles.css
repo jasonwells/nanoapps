@@ -274,3 +274,64 @@ body {
 	letter-spacing: 0.04em;
 	min-height: 1.4em;
 }
+
+/* ===== expand button ===== */
+.expand-btn {
+	position: fixed;
+	top: 1rem;
+	right: 1rem;
+	background: var(--surface);
+	border: 1px solid var(--border);
+	border-radius: 4px;
+	padding: 0.4rem 0.7rem;
+	font-family: var(--font-mono);
+	font-size: 0.55rem;
+	font-weight: 500;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--text-dim);
+	cursor: pointer;
+	z-index: 10;
+	transition:
+		border-color 0.2s,
+		color 0.2s;
+}
+.expand-btn:hover {
+	border-color: var(--accent);
+	color: var(--text);
+}
+
+/* ===== fullscreen display mode ===== */
+[data-display-mode="fullscreen"] body {
+	padding: 3rem 2rem;
+}
+[data-display-mode="fullscreen"] #app {
+	max-width: 1400px;
+}
+[data-display-mode="fullscreen"] .title {
+	font-size: 4rem;
+}
+[data-display-mode="fullscreen"] .board {
+	gap: 1.25rem;
+	margin-top: 2.5rem;
+}
+[data-display-mode="fullscreen"] .column {
+	padding: 1.25rem;
+	min-height: 400px;
+}
+[data-display-mode="fullscreen"] .column-title {
+	font-size: 0.7rem;
+	margin-bottom: 1rem;
+}
+[data-display-mode="fullscreen"] .task-card {
+	padding: 0.8rem 0.9rem;
+}
+[data-display-mode="fullscreen"] .task-title {
+	font-size: 0.85rem;
+	white-space: normal;
+}
+[data-display-mode="fullscreen"] .task-btn {
+	width: 26px;
+	height: 26px;
+	font-size: 0.85rem;
+}
